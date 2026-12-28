@@ -1,0 +1,2969 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>सारथी टीम - फंड व लोन पोर्टल</title>
+
+  <!-- Google Fonts: Noto Sans Devanagari + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase v10.12.2 Compat SDK (App + Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    * { font-family: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #f1f5f9; color: #0f172a; overflow-x: hidden; }
+    .login-bg { background: linear-gradient(160deg, #3b28cc 0%, #5b21b6 45%, #9d174d 100%); }
+    .brand-grad { background: linear-gradient(135deg, #4338ca 0%, #6d28d9 52%, #db2777 100%); }
+    .emerald-grad { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
+    .orange-grad { background: linear-gradient(135deg, #ea580c 0%, #f97316 100%); }
+    .amber-grad { background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); }
+    .rose-grad { background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .banner-ratio { aspect-ratio: 2.5 / 1; width: 100%; }
+    .tab-active { background: #ffffff; color: #4338ca !important; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
+    @keyframes popIn { from { opacity: 0; transform: scale(0.96) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    .animate-pop { animation: popIn 0.18s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastBox" class="fixed top-4 right-4 left-4 sm:left-auto sm:max-w-sm z-[10060] pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- ==================== LOADING OVERLAY ==================== -->
+  <div id="loadingOverlay" class="fixed inset-0 z-[10050] bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl px-7 py-5 shadow-2xl flex items-center gap-3.5 animate-pop">
+      <div class="w-7 h-7 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+      <div id="loadingText" class="text-sm font-extrabold text-slate-800">कृपया प्रतीक्षा करें...</div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOM CONFIRM MODAL (NO alert/confirm) ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-[10040] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-pop space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-base font-extrabold text-slate-800">पुष्टि करें</h3>
+          <p id="confirmMessage" class="text-xs font-medium text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">रद्द करें</button>
+        <button id="confirmOkBtn" type="button" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow">हाँ, आगे बढ़ें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IMAGE / PDF VIEWER MODAL ==================== -->
+  <div id="viewerModal" class="fixed inset-0 z-[10030] bg-slate-950/90 backdrop-blur-sm hidden flex-col items-center justify-center p-3 sm:p-6" onclick="closeModal('viewerModal')">
+    <div class="w-full max-w-4xl flex items-center justify-between text-white mb-3" onclick="event.stopPropagation()">
+      <h3 id="viewerTitle" class="text-sm sm:text-base font-extrabold truncate pr-3">प्रीव्यू</h3>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="viewerDownloadBtn" href="#" download="file" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> डाउनलोड
+        </a>
+        <button onclick="closeModal('viewerModal')" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+    <div id="viewerBody" class="w-full max-w-4xl max-h-[82vh] flex items-center justify-center overflow-auto rounded-2xl bg-slate-900 border border-white/15 p-2" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- ==================== INTERACTIVE WYSIWYG IMAGE CROPPER MODAL ==================== -->
+  <div id="cropModal" class="fixed inset-0 z-[10020] bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="cropModalTitle" class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-crop-simple text-indigo-600"></i> फोटो क्रॉप करें
+          </h3>
+          <p class="text-[11px] font-bold text-slate-500">उंगली/माउस से खिसकाएँ और ज़ूम करें — जितना बॉक्स में दिखेगा, बिल्कुल उतना ही सेव होगा।</p>
+        </div>
+        <button type="button" onclick="cancelCropModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="w-full flex items-center justify-center bg-slate-900 rounded-2xl p-2 overflow-hidden">
+        <canvas id="cropCanvas" class="max-w-full rounded-xl cursor-grab active:cursor-grabbing touch-none border-2 border-amber-400 shadow-lg"></canvas>
+      </div>
+      <div class="flex items-center gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+        <button type="button" onclick="stepCropZoom(-0.12)" class="w-8 h-8 rounded-xl bg-white border border-slate-300 text-slate-700 font-extrabold flex items-center justify-center"><i class="fa-solid fa-minus"></i></button>
+        <input id="cropZoomSlider" type="range" min="1" max="3.5" step="0.02" value="1" oninput="setCropZoom(this.value)" class="flex-1 accent-indigo-600" />
+        <button type="button" onclick="stepCropZoom(0.12)" class="w-8 h-8 rounded-xl bg-white border border-slate-300 text-slate-700 font-extrabold flex items-center justify-center"><i class="fa-solid fa-plus"></i></button>
+        <button type="button" onclick="resetCropTransform()" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-extrabold">रीसेट</button>
+      </div>
+      <div class="flex justify-end gap-2.5">
+        <button type="button" onclick="cancelCropModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">रद्द करें</button>
+        <button type="button" onclick="confirmCropModal()" class="px-6 py-2.5 rounded-xl brand-grad text-white font-extrabold text-sm shadow-lg flex items-center gap-1.5">
+          <i class="fa-solid fa-check"></i> क्रॉप सेव करें
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 1. CLEAN LOGIN VIEW (STRICTLY NO OTP) ==================== -->
+  <div id="loginView" class="min-h-screen login-bg flex flex-col justify-between p-4 sm:p-6">
+    <!-- Top Brand Header -->
+    <div class="max-w-md w-full mx-auto flex items-center justify-between pt-1">
+      <div class="flex items-center gap-3">
+        <div id="loginLogoBox" class="w-12 h-12 rounded-2xl bg-white/15 border-2 border-white/35 overflow-hidden flex items-center justify-center shadow-lg shrink-0">
+          <i class="fa-solid fa-shield-heart text-white text-xl"></i>
+        </div>
+        <h1 id="loginTeamName" class="text-xl sm:text-2xl font-extrabold text-white tracking-tight drop-shadow">सारथी टीम</h1>
+      </div>
+      <span id="loginSyncBadge" class="px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-white/15 text-white border border-white/25 backdrop-blur-md flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-amber-300 inline-block"></span> कनेक्ट हो रहा...
+      </span>
+    </div>
+
+    <!-- Center Banner + Login Card -->
+    <div class="max-w-md w-full mx-auto my-auto py-6 space-y-5">
+      <!-- Team Banner (2.5:1) -->
+      <div id="loginBannerWrap" class="hidden rounded-3xl overflow-hidden shadow-2xl border-2 border-white/25 banner-ratio bg-slate-900/20">
+        <img id="loginBannerImg" src="" alt="Team Banner" class="w-full h-full object-cover" />
+      </div>
+
+      <!-- Optional Front Page Title Text -->
+      <div id="loginSubtitleWrap" class="hidden text-center text-white px-2">
+        <p id="loginSubtitleText" class="text-sm sm:text-base font-bold text-white/95 drop-shadow"></p>
+      </div>
+
+      <!-- White Login Card (ONLY Mobile + Password) -->
+      <div class="bg-white rounded-3xl shadow-2xl p-6 sm:p-7 border border-white/60">
+        <div class="flex items-center justify-center gap-2 mb-5">
+          <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm"><i class="fa-solid fa-key"></i></span>
+          <h2 class="text-lg font-extrabold text-slate-800">मोबाइल व पासवर्ड लॉगिन</h2>
+        </div>
+
+        <form id="loginForm" class="space-y-4" novalidate>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1.5">रजिस्टर्ड मोबाइल नंबर</label>
+            <div class="relative">
+              <i class="fa-solid fa-phone absolute left-3.5 top-1/2 -translate-y-1/2 text-indigo-500"></i>
+              <input id="loginMobile" type="tel" inputmode="numeric" required autocomplete="username"
+                oninput="validateMobileField('loginMobile','loginMobileMsg')"
+                placeholder="10 अंकों का मोबाइल नंबर"
+                class="w-full pl-10 pr-4 py-3 rounded-2xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none font-bold text-slate-800 transition" />
+            </div>
+            <div id="loginMobileMsg" class="text-[11px] font-bold mt-1 min-h-[16px]"></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1.5">पासवर्ड</label>
+            <div class="relative">
+              <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-indigo-500"></i>
+              <input id="loginPassword" type="password" required autocomplete="current-password"
+                autocapitalize="off" autocorrect="off" spellcheck="false"
+                placeholder="पासवर्ड दर्ज करें"
+                class="w-full pl-10 pr-11 py-3 rounded-2xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none font-bold text-slate-800" />
+              <button type="button" onclick="toggleInputEye('loginPassword', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-indigo-600 p-1.5" title="पासवर्ड देखें/छिपाएं">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="loginErrorBox" class="hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold leading-relaxed"></div>
+
+          <div class="flex justify-end">
+            <button type="button" onclick="openForgotModal()" class="text-xs font-extrabold text-indigo-600 hover:text-indigo-800">
+              पासवर्ड भूल गए?
+            </button>
+          </div>
+
+          <button id="loginSubmitBtn" type="submit" class="w-full py-3.5 rounded-2xl brand-grad text-white font-extrabold text-sm sm:text-base shadow-lg hover:opacity-95 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-right-to-bracket"></i> लॉगिन करें
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="h-3"></div>
+  </div>
+
+  <!-- ==================== FORGOT PASSWORD MODAL (WHATSAPP / SMS TO OWNER) ==================== -->
+  <div id="forgotModal" class="fixed inset-0 z-[9990] bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl relative space-y-4 animate-pop">
+      <button onclick="closeModal('forgotModal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-lg font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-key text-amber-500"></i> पासवर्ड सहायता</h3>
+      <p class="text-xs text-slate-600 font-semibold leading-relaxed">अपना रजिस्टर्ड मोबाइल नंबर दर्ज करें और नया पासवर्ड पाने के लिए सीधे मुख्य ओनर को WhatsApp या SMS भेजें।</p>
+      <div>
+        <input id="fpMobile" type="tel" inputmode="numeric" autocomplete="off"
+          oninput="validateMobileField('fpMobile','fpMobileMsg')"
+          placeholder="रजिस्टर्ड 10 अंकों का मोबाइल नंबर"
+          class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold outline-none focus:border-indigo-500" />
+        <div id="fpMobileMsg" class="text-[11px] font-bold mt-1 min-h-[16px]"></div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button type="button" onclick="sendForgotRequest('wa')" class="py-3 rounded-2xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs shadow flex items-center justify-center gap-1.5">
+          <i class="fa-brands fa-whatsapp text-base"></i> WhatsApp भेजें
+        </button>
+        <button type="button" onclick="sendForgotRequest('sms')" class="py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-comment-sms text-base"></i> SMS भेजें
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. MAIN APPLICATION SHELL ==================== -->
+  <div id="appShell" class="hidden min-h-screen flex-col pb-12">
+    <!-- Top Sticky Header -->
+    <header class="brand-grad text-white sticky top-0 z-40 shadow-lg">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="hdrLogoBox" class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/15 border border-white/30 overflow-hidden flex items-center justify-center shrink-0 shadow">
+            <i class="fa-solid fa-shield-heart text-white text-lg"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 id="hdrTeamName" class="text-base sm:text-xl font-extrabold truncate leading-tight">सारथी टीम</h1>
+            <span id="appSyncBadge" class="text-[10px] font-bold text-white/90 flex items-center gap-1">● Firebase Live</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openSelfProfileModal()" class="flex items-center gap-2 bg-white/15 hover:bg-white/25 border border-white/25 rounded-2xl pl-1.5 pr-2.5 py-1 transition" title="अपनी प्रोफाइल व पासवर्ड">
+            <img id="hdrUserPhoto" src="" alt="User" class="w-7 h-7 rounded-xl object-cover bg-white/20" />
+            <div class="text-left hidden sm:block">
+              <div id="hdrUserName" class="text-xs font-extrabold leading-tight max-w-[110px] truncate"></div>
+              <div id="hdrUserRole" class="text-[10px] text-amber-200 font-bold leading-tight"></div>
+            </div>
+          </button>
+          <button onclick="confirmLogout()" class="w-9 h-9 rounded-xl bg-rose-500/90 hover:bg-rose-600 text-white flex items-center justify-center shadow" title="लॉगआउट">
+            <i class="fa-solid fa-right-from-bracket text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Owner / Access Manager Navigation Bar -->
+      <nav id="ownerNav" class="hidden bg-black/15 border-t border-white/15">
+        <div class="max-w-7xl mx-auto px-2 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold text-white/95 hover:bg-white/15 whitespace-nowrap flex items-center gap-1.5"><i class="fa-solid fa-chart-pie"></i> डैशबोर्ड</button>
+          <button onclick="switchTab('myaccount')" data-tab="myaccount" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold text-white/95 hover:bg-white/15 whitespace-nowrap flex items-center gap-1.5"><i class="fa-solid fa-user-check"></i> मेरा खुद का हिसाब</button>
+          <button onclick="switchTab('members')" data-tab="members" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold text-white/95 hover:bg-white/15 whitespace-nowrap flex items-center gap-1.5"><i class="fa-solid fa-users"></i> मेंबर्स व एक्सेस</button>
+          <button onclick="switchTab('folders')" data-tab="folders" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold text-white/95 hover:bg-white/15 whitespace-nowrap flex items-center gap-1.5"><i class="fa-solid fa-folder-open"></i> फोल्डर</button>
+          <button onclick="switchTab('reports')" data-tab="reports" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold text-white/95 hover:bg-white/15 whitespace-nowrap flex items-center gap-1.5"><i class="fa-solid fa-file-pdf"></i> PDF रिपोर्ट</button>
+          <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold text-white/95 hover:bg-white/15 whitespace-nowrap flex items-center gap-1.5"><i class="fa-solid fa-gear"></i> सेटिंग्स <span id="trashCountPill" class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px]">0</span></button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- ==================== OWNER / ACCESS CONTENT AREA ==================== -->
+    <main id="ownerMain" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+      <!-- TAB 1: DASHBOARD -->
+      <section id="panel-dashboard" class="tab-panel space-y-5">
+        <div id="dashBannerWrap" class="hidden rounded-3xl overflow-hidden shadow-md border border-slate-200 banner-ratio bg-slate-100">
+          <img id="dashBannerImg" src="" alt="Team Banner" class="w-full h-full object-cover" />
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button onclick="openMemberModal()" class="brand-grad text-white rounded-2xl p-4 shadow-md hover:opacity-95 transition flex items-center justify-center gap-2.5 font-extrabold text-sm">
+            <i class="fa-solid fa-user-plus text-lg"></i> + नया मेंबर जोड़ें
+          </button>
+          <button onclick="openDepositModal()" class="emerald-grad text-white rounded-2xl p-4 shadow-md hover:opacity-95 transition flex items-center justify-center gap-2.5 font-extrabold text-sm">
+            <i class="fa-solid fa-indian-rupee-sign text-lg"></i> + पैसा जमा चढ़ाएं
+          </button>
+          <button onclick="openLoanModal()" class="orange-grad text-white rounded-2xl p-4 shadow-md hover:opacity-95 transition flex items-center justify-center gap-2.5 font-extrabold text-sm">
+            <i class="fa-solid fa-hand-holding-dollar text-lg"></i> + लोन चढ़ाएं
+          </button>
+        </div>
+
+        <!-- Smart Calculator ("इसको छोड़कर / इसको लगाकर") -->
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-calculator text-indigo-600"></i> स्मार्ट कैलकुलेटर (इसको छोड़कर / इसको लगाकर)
+              </h2>
+              <p class="text-[11px] font-semibold text-slate-500">किसी भी मेंबर को टिक/अनटिक करके तुरंत कुल जमा, लोन, ब्याज और नेट बैलेंस देखें</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="calcYear" onchange="renderDashboard()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50"></select>
+              <select id="calcMonth" onchange="renderDashboard()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50"></select>
+              <button onclick="calcSelectAll(true)" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-extrabold hover:bg-indigo-100">सभी चुनें</button>
+              <button onclick="calcSelectAll(false)" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold hover:bg-slate-200">सभी हटाएँ</button>
+            </div>
+          </div>
+
+          <div class="relative max-w-md">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="calcSearch" type="text" oninput="renderDashboard()" placeholder="मेंबर का नाम या मोबाइल खोजें..."
+              class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-indigo-500" />
+          </div>
+
+          <div id="calcCheckboxes" class="flex flex-wrap gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 max-h-36 overflow-y-auto"></div>
+          <div id="calcKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <!-- Searchable Deposits List -->
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-receipt text-emerald-600"></i> सभी जमा राशि सूची
+            </h3>
+            <div class="relative flex-1 sm:max-w-sm">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input id="depListSearch" type="text" oninput="renderDepositsTable()" placeholder="नाम, मोबाइल, महीना, साल, तारीख या राशि खोजें..."
+                class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+          <div class="overflow-x-auto rounded-2xl border border-slate-200 max-h-96 overflow-y-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-100 text-slate-700 font-extrabold sticky top-0">
+                <tr>
+                  <th class="p-3">मेंबर</th>
+                  <th class="p-3">महीना / वर्ष</th>
+                  <th class="p-3">तारीख व समय</th>
+                  <th class="p-3 text-right">राशि</th>
+                  <th class="p-3 text-center">एक्शन</th>
+                </tr>
+              </thead>
+              <tbody id="depositsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Searchable Loans List -->
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-hand-holding-dollar text-orange-600"></i> सभी लोन सूची (ऑटो ब्याज सहित)
+            </h3>
+            <div class="relative flex-1 sm:max-w-sm">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input id="loanListSearch" type="text" oninput="renderLoansTable()" placeholder="नाम, मोबाइल, राशि या स्टेटस खोजें..."
+                class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-orange-500" />
+            </div>
+          </div>
+          <div id="loansTableContainer" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: OWNER'S OWN ACCOUNT (मेरा खुद का हिसाब) -->
+      <section id="panel-myaccount" class="tab-panel hidden space-y-5"></section>
+
+      <!-- TAB 3: MEMBERS & ACCESS -->
+      <section id="panel-members" class="tab-panel hidden space-y-5">
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="setMemberSubTab('all')" id="mSub-all" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white">सभी मेंबर्स</button>
+              <button onclick="setMemberSubTab('creds')" id="mSub-creds" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">🔑 ID व पासवर्ड लिस्ट</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative flex-1 sm:w-64">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input id="memberSearch" type="text" oninput="renderMembersTab()" placeholder="नाम, मोबाइल या पता खोजें..."
+                  class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-indigo-500" />
+              </div>
+              <button onclick="openMemberModal()" class="px-4 py-2 rounded-xl brand-grad text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+                <i class="fa-solid fa-user-plus"></i> + नया जोड़ें
+              </button>
+            </div>
+          </div>
+
+          <div id="membersSplitView" class="space-y-6">
+            <div>
+              <h3 class="text-sm font-extrabold text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2 rounded-xl mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-crown text-amber-500"></i> ओनर व एक्सेस मैनेजर (<span id="adminCount">0</span>)
+              </h3>
+              <div id="adminsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3.5 py-2 rounded-xl mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-users text-emerald-600"></i> टीम मेंबर्स (<span id="regMemberCount">0</span>)
+              </h3>
+              <div id="regMembersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+          </div>
+
+          <div id="membersCredsView" class="hidden overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-100 text-slate-700 font-extrabold">
+                <tr>
+                  <th class="p-3">नाम व भूमिका</th>
+                  <th class="p-3">मोबाइल (ID)</th>
+                  <th class="p-3">पासवर्ड</th>
+                  <th class="p-3 text-center">एक्शन</th>
+                </tr>
+              </thead>
+              <tbody id="credsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: FOLDERS -->
+      <section id="panel-folders" class="tab-panel hidden space-y-5">
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button id="folderBackBtn" onclick="activeFolderId=null;renderFoldersTab()" class="hidden px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold"><i class="fa-solid fa-arrow-left mr-1"></i> वापस</button>
+              <h2 id="folderTitle" class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-folder-open text-amber-500"></i> फोल्डर और दस्तावेज़</h2>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openFolderModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow flex items-center gap-1.5"><i class="fa-solid fa-folder-plus"></i> + नया फोल्डर</button>
+              <button onclick="openFileUploadModal()" class="px-3.5 py-2 rounded-xl brand-grad text-white text-xs font-extrabold shadow flex items-center gap-1.5"><i class="fa-solid fa-cloud-arrow-up"></i> + फोटो / PDF / नोट</button>
+            </div>
+          </div>
+
+          <div class="relative max-w-md">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="folderSearch" type="text" oninput="renderFoldersTab()" placeholder="फोल्डर या फाइल का नाम खोजें..."
+              class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-indigo-500" />
+          </div>
+
+          <div id="foldersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          <div id="folderFilesList" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: PDF REPORTS -->
+      <section id="panel-reports" class="tab-panel hidden space-y-5">
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-file-pdf text-rose-600"></i> क्लीन PDF रिपोर्ट डाउनलोड करें
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">मेंबर चुनें</label>
+              <select id="repMember" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">वर्ष चुनें</label>
+              <select id="repYear" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">अवधि चुनें</label>
+              <select id="repPeriod" onchange="toggleRepRange()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold">
+                <option value="year">पूरा वर्ष (12 महीने)</option>
+                <option value="month">केवल 1 महीना</option>
+                <option value="range">कस्टम महीने (3/5/6 महीने)</option>
+              </select>
+            </div>
+            <div id="repMonthBox" class="hidden">
+              <label class="block text-xs font-bold text-slate-700 mb-1">शुरुआती महीना</label>
+              <select id="repStartMonth" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"></select>
+            </div>
+            <div id="repEndMonthBox" class="hidden">
+              <label class="block text-xs font-bold text-slate-700 mb-1">आखिरी महीना</label>
+              <select id="repEndMonth" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"></select>
+            </div>
+          </div>
+          <button onclick="generatePrintablePDF(false)" class="px-6 py-3 rounded-xl brand-grad text-white font-extrabold text-sm shadow-lg flex items-center gap-2">
+            <i class="fa-solid fa-print"></i> PDF तैयार करें / प्रिंट करें
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 6: SETTINGS + AUDIT LOG + TRASH BIN + BACKUP -->
+      <section id="panel-settings" class="tab-panel hidden space-y-5">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setSettingsSub('brand')" id="sSub-brand" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white">🎨 टीम व व्यू सेटिंग्स</button>
+          <button onclick="setSettingsSub('logs')" id="sSub-logs" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-200 text-slate-700">🕒 बदलाव हिस्ट्री</button>
+          <button onclick="setSettingsSub('trash')" id="sSub-trash" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-200 text-slate-700">🗑️ डिलीट फाइल (<span id="trashSubCount">0</span>)</button>
+        </div>
+
+        <!-- Settings Sub: Brand + Member View + Backup -->
+        <div id="settings-brand" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-palette text-indigo-600"></i> टीम नाम, लोगो व बैनर</h3>
+            <form id="settingsForm" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">टीम का नाम</label>
+                <input id="setTeamName" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">लॉगिन पेज पर खास संदेश (वैकल्पिक)</label>
+                <input id="setFrontSubtitle" type="text" placeholder="खाली छोड़ने पर नहीं दिखेगा" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+              </div>
+              <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center gap-3">
+                <div id="setLogoPreview" class="w-16 h-16 rounded-2xl bg-white border-2 border-indigo-300 overflow-hidden flex items-center justify-center shrink-0"></div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-extrabold text-indigo-900">टीम का लोगो (1:1 क्रॉप)</div>
+                  <input id="setLogoInput" type="file" accept="image/*" onchange="startCropFromInput(this, 'logo')" class="mt-1 text-[11px] w-full" />
+                </div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-purple-50 border border-purple-100 space-y-2">
+                <div class="flex items-center gap-3">
+                  <img id="setBannerPreview" src="" alt="Banner" class="w-24 aspect-[2.5/1] rounded-xl object-cover border border-purple-300 bg-slate-200 shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-extrabold text-purple-900">टीम बैनर फोटो (2.5:1 क्रॉप)</div>
+                    <input id="setBannerInput" type="file" accept="image/*" onchange="startCropFromInput(this, 'banner')" class="mt-1 text-[11px] w-full" />
+                  </div>
+                </div>
+                <button type="button" onclick="removeTeamBanner()" class="text-[11px] font-bold text-rose-600 hover:underline">बैनर फोटो हटाएँ</button>
+              </div>
+              <button type="submit" class="w-full py-3 rounded-xl brand-grad text-white font-extrabold text-sm shadow">सेटिंग्स सेव करें</button>
+            </form>
+          </div>
+
+          <div class="space-y-5">
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-3">
+              <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-eye text-emerald-600"></i> मेंबर व्यू कंट्रोल</h3>
+              <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <span class="text-xs font-bold text-slate-700">टीम बैनर फोटो दिखाएं</span>
+                <input id="mvcBanner" type="checkbox" onchange="saveMemberViewControls()" class="w-4 h-4 accent-indigo-600" />
+              </label>
+              <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <span class="text-xs font-bold text-slate-700">लोन व ब्याज विवरण दिखाएं</span>
+                <input id="mvcLoans" type="checkbox" onchange="saveMemberViewControls()" class="w-4 h-4 accent-indigo-600" />
+              </label>
+              <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <span class="text-xs font-bold text-slate-700">PDF डाउनलोड बटन दिखाएं</span>
+                <input id="mvcPdf" type="checkbox" onchange="saveMemberViewControls()" class="w-4 h-4 accent-indigo-600" />
+              </label>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-3">
+              <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-database text-amber-600"></i> बैकअप व रिस्टोर (JSON)</h3>
+              <div class="flex flex-wrap gap-2.5">
+                <button onclick="downloadJsonBackup()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+                  <i class="fa-solid fa-download"></i> बैकअप डाउनलोड
+                </button>
+                <label class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow flex items-center gap-1.5 cursor-pointer">
+                  <i class="fa-solid fa-upload"></i> बैकअप रिस्टोर
+                  <input type="file" accept="application/json" onchange="restoreJsonBackup(this)" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Sub: Audit Logs -->
+        <div id="settings-logs" class="hidden bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <h3 class="text-base font-extrabold text-slate-800">🕒 बदलाव हिस्ट्री (Audit Log)</h3>
+            <div class="relative sm:w-72">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input id="auditSearch" type="text" oninput="renderAuditTab()" placeholder="हिस्ट्री खोजें..."
+                class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+          <div id="auditList" class="space-y-2 max-h-[60vh] overflow-y-auto"></div>
+        </div>
+
+        <!-- Settings Sub: Trash Bin -->
+        <div id="settings-trash" class="hidden bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-800">🗑️ डिलीट फाइल (Trash Bin)</h3>
+              <p class="text-[11px] font-semibold text-slate-500">डिलीट किया गया हर रिकॉर्ड यहाँ सुरक्षित रहता है। आप इसे कभी भी वापस ला सकते हैं।</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input id="trashSearch" type="text" oninput="renderTrashTab()" placeholder="डिलीट फाइल खोजें..."
+                  class="pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-rose-500" />
+              </div>
+              <button onclick="emptyTrashBin()" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-extrabold">ट्रैश खाली करें</button>
+            </div>
+          </div>
+          <div id="trashList" class="space-y-3"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== MEMBER VIEW CONTENT AREA ==================== -->
+    <main id="memberMain" class="hidden max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5"></main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- MEMBER DETAIL MODAL ("📖 मेंबर का पूरा विवरण") -->
+  <div id="ledgerModal" class="fixed inset-0 z-[9940] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-5 overflow-y-auto">
+    <div class="bg-slate-100 rounded-3xl max-w-4xl w-full max-h-[94vh] overflow-hidden shadow-2xl flex flex-col my-auto animate-pop">
+      <div class="brand-grad text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <h3 id="ledgerModalTitle" class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-book-open"></i> मेंबर का पूरा विवरण
+        </h3>
+        <button onclick="closeModal('ledgerModal')" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+      <div id="ledgerBody" class="p-3.5 sm:p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ALL-TIME DEPOSIT HISTORY MODAL (OPENS ON CLICKING GREEN "कुल जमा" CARD) -->
+  <div id="depositHistoryModal" class="fixed inset-0 z-[9965] bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-5 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col my-auto animate-pop">
+      <div class="emerald-grad text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="dhTitle" class="text-base sm:text-lg font-extrabold flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left"></i> कुल जमा का पूरा इतिहास</h3>
+          <p id="dhSub" class="text-[11px] font-bold text-white/90"></p>
+        </div>
+        <button onclick="closeModal('depositHistoryModal')" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-3.5">
+        <!-- Year-wise Filter Pills -->
+        <div id="dhYearPills" class="flex flex-wrap gap-2"></div>
+        <!-- Search Box -->
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input id="dhSearch" type="text" oninput="renderDepositHistoryList()" placeholder="राशि, महीना, साल, तारीख या नोट खोजें..."
+            class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-emerald-500" />
+        </div>
+        <!-- Entries List -->
+        <div id="dhList" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MEMBER ADD / EDIT MODAL -->
+  <div id="memberModal" class="fixed inset-0 z-[9970] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-auto animate-pop">
+      <button onclick="closeModal('memberModal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 id="memberModalTitle" class="text-lg font-extrabold text-slate-800 mb-4 flex items-center gap-2"><i class="fa-solid fa-user-plus text-indigo-600"></i> नया मेंबर जोड़ें</h3>
+      <form id="memberForm" class="space-y-3" novalidate>
+        <input type="hidden" id="mEditId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">पूरा नाम *</label>
+            <input id="mName" type="text" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">पिता का नाम</label>
+            <input id="mFather" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">पूरा पता</label>
+          <input id="mAddress" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">मोबाइल नंबर (लॉगिन ID) *</label>
+            <input id="mMobile" type="tel" inputmode="numeric" required oninput="validateMobileField('mMobile','mMobileMsg')" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+            <div id="mMobileMsg" class="text-[11px] font-bold mt-1 min-h-[14px]"></div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">पासवर्ड *</label>
+            <div class="relative">
+              <input id="mPassword" type="password" required autocapitalize="off" autocorrect="off" spellcheck="false" class="w-full pl-3 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+              <button type="button" onclick="toggleInputEye('mPassword', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 p-1"><i class="fa-solid fa-eye"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">भूमिका (Role)</label>
+            <select id="mRole" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold">
+              <option value="member">टीम मेंबर</option>
+              <option value="access">एक्सेस मैनेजर (पूरा मैनेजमेंट)</option>
+              <option value="owner">ओनर (पूरा अधिकार)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ज्वाइन तिथि</label>
+            <input id="mJoinDate" type="date" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">प्रोफाइल फोटो (1:1 क्रॉप)</label>
+          <input id="mPhotoInput" type="file" accept="image/*" onchange="startCropFromInput(this, 'memberPhoto')" class="w-full text-xs" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl brand-grad text-white font-extrabold text-sm shadow-lg">सेव करें</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DEPOSIT ADD / EDIT MODAL (SUPPORTS ₹0) -->
+  <div id="depositModal" class="fixed inset-0 z-[9975] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative my-auto animate-pop">
+      <button onclick="closeModal('depositModal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 id="depositModalTitle" class="text-lg font-extrabold text-slate-800 mb-4 flex items-center gap-2"><i class="fa-solid fa-indian-rupee-sign text-emerald-600"></i> पैसा जमा एंट्री</h3>
+      <form id="depositForm" class="space-y-3" novalidate>
+        <input type="hidden" id="dEditId" />
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-slate-700">मेंबर खोजें व चुनें *</label>
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="dMemberSearch" type="text" oninput="filterDropdown('dMemberSearch','dMemberId')" placeholder="नाम या मोबाइल खोजें..."
+              class="w-full pl-8 pr-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40 text-xs font-bold outline-none" />
+          </div>
+          <select id="dMemberId" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">महीना *</label>
+            <select id="dMonth" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">वर्ष *</label>
+            <select id="dYear" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">राशि (₹) * (0 भी लिखें)</label>
+            <input id="dAmount" type="number" min="0" step="any" required placeholder="0 या राशि" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">जमा तारीख *</label>
+            <input id="dDate" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">नोट / विवरण</label>
+          <input id="dNote" type="text" placeholder="जैसे: नकद / UPI जमा" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">रसीद फोटो (वैकल्पिक)</label>
+          <input id="dPhotoInput" type="file" accept="image/*" class="w-full text-xs" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl emerald-grad text-white font-extrabold text-sm shadow-lg">जमा सेव करें</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- LOAN ADD / EDIT MODAL (SUPPORTS ₹0) -->
+  <div id="loanModal" class="fixed inset-0 z-[9975] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative my-auto animate-pop">
+      <button onclick="closeModal('loanModal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 id="loanModalTitle" class="text-lg font-extrabold text-slate-800 mb-4 flex items-center gap-2"><i class="fa-solid fa-hand-holding-dollar text-orange-600"></i> लोन एंट्री</h3>
+      <form id="loanForm" class="space-y-3" novalidate>
+        <input type="hidden" id="lEditId" />
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-slate-700">मेंबर खोजें व चुनें *</label>
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="lMemberSearch" type="text" oninput="filterDropdown('lMemberSearch','lMemberId')" placeholder="नाम या मोबाइल खोजें..."
+              class="w-full pl-8 pr-3 py-2 rounded-xl border border-orange-300 bg-orange-50/40 text-xs font-bold outline-none" />
+          </div>
+          <select id="lMemberId" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">लोन राशि (₹) * (0 भी लिखें)</label>
+            <input id="lAmount" type="number" min="0" step="any" required placeholder="0 या राशि" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">तारीख *</label>
+            <input id="lDate" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ब्याज दर (%)</label>
+            <input id="lRate" type="number" min="0" step="0.1" value="2" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ब्याज प्रकार</label>
+            <select id="lRateType" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold">
+              <option value="monthly">मासिक (%)</option>
+              <option value="yearly">वार्षिक (%)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">स्टेटस</label>
+          <select id="lStatus" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold">
+            <option value="active">चालू (Active)</option>
+            <option value="paid">चुक्ता (Paid)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">नोट / विवरण</label>
+          <input id="lNote" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">लोन कागज़ात फोटो (वैकल्पिक)</label>
+          <input id="lPhotoInput" type="file" accept="image/*" class="w-full text-xs" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl orange-grad text-white font-extrabold text-sm shadow-lg">लोन सेव करें</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- LOAN REPAYMENT ADD / EDIT MODAL (SUPPORTS ₹0) -->
+  <div id="repayModal" class="fixed inset-0 z-[9975] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl relative animate-pop">
+      <button onclick="closeModal('repayModal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 id="repayModalTitle" class="text-base font-extrabold text-slate-800 mb-3">लोन किस्त जमा करें</h3>
+      <form id="repayForm" class="space-y-3" novalidate>
+        <input type="hidden" id="rLoanId" />
+        <input type="hidden" id="rEditId" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">किस्त राशि (₹) * (0 भी लिखें)</label>
+          <input id="rAmount" type="number" min="0" step="any" required placeholder="0 या राशि" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">तारीख *</label>
+          <input id="rDate" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">नोट</label>
+          <input id="rNote" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl emerald-grad text-white font-extrabold text-sm shadow">किस्त सेव करें</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FOLDER CREATE MODAL -->
+  <div id="folderModal" class="fixed inset-0 z-[9970] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl relative animate-pop">
+      <button onclick="closeModal('folderModal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-extrabold text-slate-800 mb-3">नया फोल्डर बनाएं</h3>
+      <form id="folderForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">फोल्डर का नाम *</label>
+          <input id="fName" type="text" required placeholder="जैसे: बैंक पासबुक" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl brand-grad text-white font-extrabold text-sm shadow">फोल्डर बनाएं</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FILE UPLOAD TO FOLDER MODAL -->
+  <div id="fileModal" class="fixed inset-0 z-[9970] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl relative animate-pop">
+      <button onclick="closeModal('fileModal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-extrabold text-slate-800 mb-3">फोल्डर में फाइल / नोट डालें</h3>
+      <form id="fileForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">फोल्डर चुनें</label>
+          <select id="flFolderId" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">या नया फोल्डर नाम लिखें (ऑटो बन जाएगा)</label>
+          <input id="flNewFolder" type="text" placeholder="वैकल्पिक नया फोल्डर नाम" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">शीर्षक *</label>
+          <input id="flTitle" type="text" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">फोटो या PDF चुनें (वैकल्पिक)</label>
+          <input id="flFileInput" type="file" accept="image/*,application/pdf" class="w-full text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">नोट (वैकल्पिक)</label>
+          <textarea id="flNote" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"></textarea>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl brand-grad text-white font-extrabold text-sm shadow">अपलोड करें</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SELF PROFILE / PASSWORD CHANGE MODAL -->
+  <div id="selfModal" class="fixed inset-0 z-[9970] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative my-auto animate-pop">
+      <button onclick="closeModal('selfModal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-lg font-extrabold text-slate-800 mb-4 flex items-center gap-2"><i class="fa-solid fa-user-pen text-indigo-600"></i> मेरी प्रोफाइल व पासवर्ड</h3>
+      <form id="selfForm" class="space-y-3" novalidate>
+        <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+          <img id="selfPhotoPreview" src="" alt="Me" class="w-14 h-14 rounded-2xl object-cover border border-indigo-200 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-slate-700">अपनी फोटो बदलें (1:1 क्रॉप)</div>
+            <input id="selfPhotoInput" type="file" accept="image/*" onchange="startCropFromInput(this, 'selfPhoto')" class="mt-1 text-[11px] w-full" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">नाम</label>
+            <input id="selfName" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">पिता का नाम</label>
+            <input id="selfFather" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">पूरा पता</label>
+          <input id="selfAddress" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">मोबाइल नंबर (लॉगिन ID)</label>
+          <input id="selfMobile" type="tel" inputmode="numeric" required oninput="validateMobileField('selfMobile','selfMobileMsg')" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+          <div id="selfMobileMsg" class="text-[11px] font-bold mt-1 min-h-[14px]"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">नया पासवर्ड (बदलना हो तभी लिखें)</label>
+          <div class="relative">
+            <input id="selfPassword" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="खाली छोड़ने पर पुराना पासवर्ड रहेगा" class="w-full pl-3 pr-10 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+            <button type="button" onclick="toggleInputEye('selfPassword', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 p-1"><i class="fa-solid fa-eye"></i></button>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl brand-grad text-white font-extrabold text-sm shadow">प्रोफाइल अपडेट करें</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- INSTANT WHATSAPP / SMS NOTIFICATION MODAL -->
+  <div id="notifyModal" class="fixed inset-0 z-[9985] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative space-y-4 animate-pop">
+      <button onclick="closeModal('notifyModal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-paper-plane text-emerald-600"></i> सारथी टीम से संदेश भेजें</h3>
+      <textarea id="notifyText" rows="5" class="w-full p-3 rounded-2xl border border-slate-300 text-xs font-bold bg-slate-50"></textarea>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="sendNotify('wa')" class="py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs shadow flex items-center justify-center gap-1.5"><i class="fa-brands fa-whatsapp text-base"></i> WhatsApp भेजें</button>
+        <button onclick="sendNotify('sms')" class="py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow flex items-center justify-center gap-1.5"><i class="fa-solid fa-comment-sms text-base"></i> SMS भेजें</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION & SCALABLE COLLECTIONS
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyCNZQE09U86piWrHItnrl6gOj5lp5odCIc",
+      authDomain: "online-smartexam.firebaseapp.com",
+      projectId: "online-smartexam",
+      storageBucket: "online-smartexam.firebasestorage.app",
+      messagingSenderId: "496019627434",
+      appId: "1:496019627434:web:86920fd700a85f1e529fd3",
+      measurementId: "G-DG0KG9N2TL"
+    };
+
+    const COLS = {
+      meta: 'sarthi_meta',
+      members: 'sarthi_members',
+      deposits: 'sarthi_deposits',
+      loans: 'sarthi_loans',
+      folders: 'sarthi_folders',
+      files: 'sarthi_files',
+      logs: 'sarthi_logs',
+      trash: 'sarthi_trash'
+    };
+
+    const CACHE_KEY = 'sarthi_cache_v6';
+    const SESSION_KEY = 'sarthi_session_v6';
+    const MONTHS_HI = ['जनवरी','फरवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'];
+    const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#e0e7ff"/><circle cx="50" cy="38" r="18" fill="#4f46e5"/><path d="M20 88c4-18 16-26 30-26s26 8 30 26" fill="#4f46e5"/></svg>`);
+
+    let db = null;
+    let isOnline = false;
+    let currentUser = null;
+    let activeTab = 'dashboard';
+    let memberSubTab = 'all';
+    let settingsSub = 'brand';
+    let activeFolderId = null;
+    let notifyTargetMobile = '';
+
+    // Active Modal Contexts (for real-time refresh after edit/delete)
+    let openLedgerState = { memberId: null, isAdminMode: false };
+    let openHistoryState = { memberId: null, isAdminMode: false, yearFilter: 'all' };
+
+    // Core State
+    let settings = {
+      teamName: 'सारथी टीम',
+      logo: '',
+      banner: '',
+      frontSubtitle: '',
+      memberViewControls: { showBanner: true, showLoans: true, showPdf: true }
+    };
+    let members = [];
+    let deposits = [];
+    let loans = [];
+    let folders = [];
+    let folderFiles = [];
+    let trashItems = [];
+    let auditLogs = [];
+
+    let calcSelected = new Set();
+    let calcInited = false;
+    let pendingCropped = { logo: null, banner: null, memberPhoto: null, selfPhoto: null };
+
+    // =========================================================================
+    // 2. HELPERS, NORMALIZATION & VALIDATION
+    // =========================================================================
+    const uid = (p = 'id') => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const inr = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+
+    function fmtDateTime(iso) {
+      if (!iso) return '';
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+      } catch (e) { return ''; }
+    }
+
+    function normalizeDigits(val) {
+      const map = {'०':'0','१':'1','२':'2','३':'3','४':'4','५':'5','६':'6','७':'7','८':'8','९':'9'};
+      return String(val || '').replace(/[०-९]/g, d => map[d]).replace(/[^\d]/g, '');
+    }
+
+    function normalizeMobile(raw) {
+      let d = normalizeDigits(raw);
+      if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+      else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+      return d;
+    }
+
+    function validateMobileField(inputId, msgId) {
+      const inp = document.getElementById(inputId);
+      const msg = document.getElementById(msgId);
+      if (!inp || !msg) return true;
+      const digits = normalizeDigits(inp.value);
+      if (!digits.length) { msg.textContent = ''; return false; }
+      if (digits.length > 10) {
+        msg.className = 'text-[11px] font-bold mt-1 text-rose-600';
+        msg.textContent = '❌ अमान्य मोबाइल नंबर (10 अंकों से अधिक नहीं हो सकता)';
+        return false;
+      }
+      if (digits.length < 10) {
+        msg.className = 'text-[11px] font-bold mt-1 text-amber-600';
+        msg.textContent = `कृपया पूरे 10 अंक लिखें (${digits.length}/10)`;
+        return false;
+      }
+      msg.className = 'text-[11px] font-bold mt-1 text-emerald-600';
+      msg.textContent = '✓ सही मोबाइल नंबर';
+      return true;
+    }
+
+    function toggleInputEye(id, btn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const show = el.type === 'password';
+      el.type = show ? 'text' : 'password';
+      btn.innerHTML = show ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+    }
+
+    function showToast(text, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const div = document.createElement('div');
+      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-slate-900 text-white' };
+      div.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-extrabold flex items-center gap-2 animate-pop pointer-events-auto`;
+      div.innerHTML = `<i class="fa-solid ${type==='success'?'fa-circle-check':type==='error'?'fa-circle-exclamation':'fa-circle-info'}"></i><span>${esc(text)}</span>`;
+      box.appendChild(div);
+      setTimeout(() => div.remove(), 3200);
+    }
+
+    function showLoading(txt = 'कृपया प्रतीक्षा करें...') {
+      document.getElementById('loadingText').textContent = txt;
+      const el = document.getElementById('loadingOverlay');
+      el.classList.remove('hidden'); el.classList.add('flex');
+    }
+    function hideLoading() {
+      const el = document.getElementById('loadingOverlay');
+      el.classList.add('hidden'); el.classList.remove('flex');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden'); el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden'); el.classList.remove('flex');
+      if (id === 'ledgerModal') openLedgerState.memberId = null;
+      if (id === 'depositHistoryModal') openHistoryState.memberId = null;
+    }
+
+    function askConfirm(title, message, onYes) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      document.getElementById('confirmOkBtn').onclick = () => { closeModal('confirmModal'); onYes(); };
+      document.getElementById('confirmCancelBtn').onclick = () => closeModal('confirmModal');
+      openModal('confirmModal');
+    }
+
+    function compressImageFile(file, maxDim = 900, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // =========================================================================
+    // 3. INTERACTIVE WYSIWYG IMAGE CROPPER (BANNER 2.5:1, LOGO/PHOTO 1:1)
+    // =========================================================================
+    const cropState = { target: null, img: null, inputEl: null, cw: 400, ch: 400, scale: 1, minScale: 1, ox: 0, oy: 0, dragging: false, lx: 0, ly: 0 };
+
+    function startCropFromInput(inputEl, target) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const isBanner = target === 'banner';
+          cropState.target = target;
+          cropState.img = img;
+          cropState.inputEl = inputEl;
+          cropState.cw = isBanner ? 750 : 400;
+          cropState.ch = isBanner ? 300 : 400;
+          const canvas = document.getElementById('cropCanvas');
+          canvas.width = cropState.cw; canvas.height = cropState.ch;
+          document.getElementById('cropModalTitle').innerHTML = isBanner
+            ? '<i class="fa-solid fa-crop-simple text-indigo-600"></i> टीम बैनर क्रॉप करें (2.5 : 1)'
+            : '<i class="fa-solid fa-crop-simple text-indigo-600"></i> फोटो क्रॉप करें (1 : 1)';
+          cropState.minScale = Math.max(cropState.cw / img.width, cropState.ch / img.height);
+          cropState.scale = cropState.minScale;
+          cropState.ox = (cropState.cw - img.width * cropState.scale) / 2;
+          cropState.oy = (cropState.ch - img.height * cropState.scale) / 2;
+          document.getElementById('cropZoomSlider').value = 1;
+          drawCrop();
+          openModal('cropModal');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clampCrop() {
+      const w = cropState.img.width * cropState.scale;
+      const h = cropState.img.height * cropState.scale;
+      cropState.ox = Math.min(0, Math.max(cropState.cw - w, cropState.ox));
+      cropState.oy = Math.min(0, Math.max(cropState.ch - h, cropState.oy));
+    }
+
+    function drawCrop() {
+      if (!cropState.img) return;
+      const c = document.getElementById('cropCanvas');
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      clampCrop();
+      ctx.drawImage(cropState.img, cropState.ox, cropState.oy, cropState.img.width * cropState.scale, cropState.img.height * cropState.scale);
+      ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(c.width/3, 0); ctx.lineTo(c.width/3, c.height);
+      ctx.moveTo(c.width*2/3, 0); ctx.lineTo(c.width*2/3, c.height);
+      ctx.moveTo(0, c.height/3); ctx.lineTo(c.width, c.height/3);
+      ctx.moveTo(0, c.height*2/3); ctx.lineTo(c.width, c.height*2/3);
+      ctx.stroke();
+    }
+
+    function setCropZoom(mult) {
+      if (!cropState.img) return;
+      const ns = cropState.minScale * Number(mult);
+      const cx = cropState.cw / 2, cy = cropState.ch / 2;
+      const r = ns / cropState.scale;
+      cropState.ox = cx - (cx - cropState.ox) * r;
+      cropState.oy = cy - (cy - cropState.oy) * r;
+      cropState.scale = ns;
+      drawCrop();
+    }
+    function stepCropZoom(d) {
+      const s = document.getElementById('cropZoomSlider');
+      const v = Math.min(3.5, Math.max(1, Number(s.value) + d));
+      s.value = v.toFixed(2);
+      setCropZoom(v);
+    }
+    function resetCropTransform() {
+      if (!cropState.img) return;
+      cropState.scale = cropState.minScale;
+      cropState.ox = (cropState.cw - cropState.img.width * cropState.scale) / 2;
+      cropState.oy = (cropState.ch - cropState.img.height * cropState.scale) / 2;
+      document.getElementById('cropZoomSlider').value = 1;
+      drawCrop();
+    }
+    function cancelCropModal() {
+      if (cropState.inputEl) cropState.inputEl.value = '';
+      closeModal('cropModal');
+    }
+    function confirmCropModal() {
+      if (!cropState.img) return;
+      const out = document.createElement('canvas');
+      out.width = cropState.cw; out.height = cropState.ch;
+      clampCrop();
+      out.getContext('2d').drawImage(cropState.img, cropState.ox, cropState.oy, cropState.img.width * cropState.scale, cropState.img.height * cropState.scale);
+      const dataUrl = out.toDataURL('image/jpeg', 0.74);
+      pendingCropped[cropState.target] = dataUrl;
+      if (cropState.target === 'logo') document.getElementById('setLogoPreview').innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover"/>`;
+      else if (cropState.target === 'banner') document.getElementById('setBannerPreview').src = dataUrl;
+      else if (cropState.target === 'selfPhoto') document.getElementById('selfPhotoPreview').src = dataUrl;
+      closeModal('cropModal');
+      showToast('फोटो सटीक क्रॉप हो गई! अब सेव करें।', 'success');
+    }
+
+    (function initCropEvents() {
+      const c = document.getElementById('cropCanvas');
+      c.addEventListener('pointerdown', e => { cropState.dragging = true; cropState.lx = e.clientX; cropState.ly = e.clientY; c.setPointerCapture(e.pointerId); });
+      c.addEventListener('pointermove', e => {
+        if (!cropState.dragging || !cropState.img) return;
+        const rect = c.getBoundingClientRect();
+        const f = c.width / rect.width;
+        cropState.ox += (e.clientX - cropState.lx) * f;
+        cropState.oy += (e.clientY - cropState.ly) * f;
+        cropState.lx = e.clientX; cropState.ly = e.clientY;
+        drawCrop();
+      });
+      const stop = () => { cropState.dragging = false; };
+      c.addEventListener('pointerup', stop);
+      c.addEventListener('pointercancel', stop);
+    })();
+
+    // =========================================================================
+    // 4. CACHE, FIRESTORE SYNC & LEGACY MIGRATION
+    // =========================================================================
+    function saveCache() {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ settings, members, deposits, loans, folders, folderFiles, trashItems, auditLogs }));
+      } catch (e) {}
+    }
+
+    function loadCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (d.settings) settings = { ...settings, ...d.settings };
+        if (Array.isArray(d.members)) members = d.members;
+        if (Array.isArray(d.deposits)) deposits = d.deposits;
+        if (Array.isArray(d.loans)) loans = d.loans;
+        if (Array.isArray(d.folders)) folders = d.folders;
+        if (Array.isArray(d.folderFiles)) folderFiles = d.folderFiles;
+        if (Array.isArray(d.trashItems)) trashItems = d.trashItems;
+        if (Array.isArray(d.auditLogs)) auditLogs = d.auditLogs;
+      } catch (e) {}
+    }
+
+    function setSyncStatus(online) {
+      isOnline = online;
+      const b1 = document.getElementById('loginSyncBadge');
+      const b2 = document.getElementById('appSyncBadge');
+      if (b1) b1.innerHTML = online
+        ? '<span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> Firebase Live'
+        : '<span class="w-2 h-2 rounded-full bg-amber-300 inline-block"></span> Offline Mode';
+      if (b2) b2.textContent = online ? '🟢 Firebase Live' : '🟡 Offline Mode';
+    }
+
+    async function fsSet(col, id, data) {
+      saveCache();
+      if (db) {
+        try { await db.collection(col).doc(id).set(data, { merge: true }); }
+        catch (e) { console.warn('Firestore write warning:', e); }
+      }
+    }
+
+    async function fsDelete(col, id) {
+      saveCache();
+      if (db) {
+        try { await db.collection(col).doc(id).delete(); }
+        catch (e) { console.warn('Firestore delete warning:', e); }
+      }
+    }
+
+    async function addAudit(action, detail) {
+      const item = {
+        id: uid('log'),
+        action,
+        detail,
+        byName: currentUser?.name || 'सिस्टम',
+        byMobile: currentUser?.mobile || '',
+        timestamp: new Date().toISOString()
+      };
+      auditLogs.unshift(item);
+      await fsSet(COLS.logs, item.id, item);
+    }
+
+    // One-time automatic legacy data migration if sarthi_members is empty
+    async function tryMigrateLegacyData() {
+      if (!db) return false;
+      const legacyPaths = [
+        ['sarthi_team', 'main'],
+        ['sarthi_team', 'data'],
+        ['sarthi_team', 'state'],
+        ['sarthi_app', 'data'],
+        ['sarthi', 'data']
+      ];
+      for (const [col, docId] of legacyPaths) {
+        try {
+          const snap = await db.collection(col).doc(docId).get();
+          if (snap.exists) {
+            const d = snap.data() || {};
+            if (Array.isArray(d.members) && d.members.length > 0) {
+              if (d.settings) { settings = { ...settings, ...d.settings }; await fsSet(COLS.meta, 'settings', settings); }
+              for (const m of d.members) {
+                const mid = m.id || uid('mem');
+                await fsSet(COLS.members, mid, { ...m, id: mid });
+              }
+              for (const dep of (d.deposits || [])) {
+                const did = dep.id || uid('dep');
+                await fsSet(COLS.deposits, did, { ...dep, id: did });
+              }
+              for (const l of (d.loans || [])) {
+                const lid = l.id || uid('loan');
+                await fsSet(COLS.loans, lid, { ...l, id: lid });
+              }
+              for (const f of (d.folders || [])) {
+                const fid = f.id || uid('fld');
+                await fsSet(COLS.folders, fid, { ...f, id: fid });
+              }
+              for (const fl of (d.folderFiles || d.files || [])) {
+                const flid = fl.id || uid('file');
+                await fsSet(COLS.files, flid, { ...fl, id: flid });
+              }
+              return true;
+            }
+          }
+        } catch (e) {}
+      }
+      return false;
+    }
+
+    async function ensureSeedPrimaryOwner(freshMembers) {
+      if (freshMembers.length > 0) return freshMembers;
+      const migrated = await tryMigrateLegacyData();
+      if (migrated && db) {
+        const snap = await db.collection(COLS.members).get();
+        if (!snap.empty) return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      }
+      const owner = {
+        id: 'owner_primary_1',
+        name: 'मुख्य ओनर',
+        fatherName: '',
+        address: '',
+        mobile: '9999999999',
+        password: 'sarthi123',
+        role: 'owner',
+        isMainOwner: true,
+        photo: DEFAULT_AVATAR,
+        joinDate: todayStr()
+      };
+      await fsSet(COLS.members, owner.id, owner);
+      return [owner];
+    }
+
+    async function seedDefaultFolders() {
+      const defaults = ['जमा रसीदें', 'लोन कागजात', 'मेंबर पहचान पत्र', 'टीम फोटो व इवेंट', 'सालाना रिपोर्ट'];
+      for (const name of defaults) {
+        const f = { id: uid('fld'), name, createdAt: new Date().toISOString() };
+        folders.push(f);
+        await fsSet(COLS.folders, f.id, f);
+      }
+    }
+
+    async function initFirebase() {
+      loadCache();
+      applyBranding();
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+        setSyncStatus(true);
+
+        db.collection(COLS.meta).doc('settings').onSnapshot(doc => {
+          if (doc.exists) {
+            settings = { ...settings, ...doc.data() };
+            saveCache();
+            applyBranding();
+            if (currentUser) refreshAllActiveViews();
+          }
+        }, () => setSyncStatus(false));
+
+        db.collection(COLS.members).onSnapshot(snap => {
+          if (!snap.empty) {
+            members = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            if (currentUser) {
+              const fresh = members.find(m => m.id === currentUser.id);
+              if (fresh) currentUser = fresh;
+            }
+            saveCache();
+            if (currentUser) refreshAllActiveViews();
+          }
+        }, () => setSyncStatus(false));
+
+        db.collection(COLS.deposits).onSnapshot(snap => {
+          deposits = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          saveCache();
+          if (currentUser) refreshAllActiveViews();
+        });
+
+        db.collection(COLS.loans).onSnapshot(snap => {
+          loans = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          saveCache();
+          if (currentUser) refreshAllActiveViews();
+        });
+
+        db.collection(COLS.folders).onSnapshot(snap => {
+          folders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (!folders.length) seedDefaultFolders();
+          saveCache();
+          if (currentUser && activeTab === 'folders') renderFoldersTab();
+        });
+
+        db.collection(COLS.files).onSnapshot(snap => {
+          folderFiles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          saveCache();
+          if (currentUser && activeTab === 'folders') renderFoldersTab();
+        });
+
+        db.collection(COLS.trash).onSnapshot(snap => {
+          trashItems = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b)=>(b.deletedAt||'').localeCompare(a.deletedAt||''));
+          saveCache();
+          updateTrashBadge();
+          if (currentUser && activeTab === 'settings' && settingsSub === 'trash') renderTrashTab();
+        });
+
+        db.collection(COLS.logs).onSnapshot(snap => {
+          auditLogs = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b)=>(b.timestamp||'').localeCompare(a.timestamp||''));
+          saveCache();
+          if (currentUser && activeTab === 'settings' && settingsSub === 'logs') renderAuditTab();
+        });
+      } catch (err) {
+        console.warn('Offline mode:', err);
+        setSyncStatus(false);
+      }
+      await tryRestoreSession();
+    }
+
+    // =========================================================================
+    // 5. BULLETPROOF LOGIN & PERSISTENT SESSION
+    // =========================================================================
+    const isMainOwner = u => u && (u.isMainOwner === true || u.role === 'primary_owner' || u.id === 'owner_primary_1');
+    const isOwner = u => u && (u.role === 'owner' || u.role === 'primary_owner' || u.isMainOwner === true);
+    const isAdmin = u => u && (isOwner(u) || u.role === 'access' || u.role === 'manager');
+
+    function roleLabel(u) {
+      if (isMainOwner(u)) return 'मुख्य ओनर';
+      if (u?.role === 'owner') return 'को-ओनर';
+      if (u?.role === 'access' || u?.role === 'manager') return 'एक्सेस मैनेजर';
+      return 'टीम मेंबर';
+    }
+
+    async function fetchFreshMembers(ms = 6000) {
+      if (!db) {
+        if (!members.length) members = await ensureSeedPrimaryOwner([]);
+        return members;
+      }
+      try {
+        const snap = await Promise.race([
+          db.collection(COLS.members).get(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+        ]);
+        let list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        list = await ensureSeedPrimaryOwner(list);
+        members = list;
+        saveCache();
+        setSyncStatus(true);
+        return list;
+      } catch (e) {
+        setSyncStatus(false);
+        if (!members.length) members = await ensureSeedPrimaryOwner([]);
+        return members;
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const errBox = document.getElementById('loginErrorBox');
+      errBox.classList.add('hidden');
+
+      if (!validateMobileField('loginMobile', 'loginMobileMsg')) {
+        errBox.textContent = 'अमान्य मोबाइल नंबर! कृपया सही 10 अंकों का मोबाइल नंबर दर्ज करें।';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const mob = normalizeMobile(document.getElementById('loginMobile').value);
+      const pwd = document.getElementById('loginPassword').value.trim();
+      if (!pwd) {
+        errBox.textContent = 'कृपया पासवर्ड दर्ज करें।';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const btn = document.getElementById('loginSubmitBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> सर्वर से जाँच हो रही है...';
+
+      try {
+        const freshList = await fetchFreshMembers(6000);
+        const found = freshList.find(m => normalizeMobile(m.mobile) === mob);
+
+        if (!found) {
+          errBox.textContent = 'यह मोबाइल नंबर रजिस्टर्ड नहीं है। कृपया ओनर से संपर्क करें।';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        const savedPwd = String(found.password || '').trim();
+        if (savedPwd !== pwd) {
+          errBox.textContent = savedPwd.toLowerCase() === pwd.toLowerCase()
+            ? 'पासवर्ड में बड़े/छोटे अक्षर (Capital/Small) अलग हैं, कृपया 👁️ दबाकर चेक करें।'
+            : 'पासवर्ड गलत है। कृपया 👁️ बटन दबाकर पासवर्ड चेक करें।';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ memberId: found.id, loginAt: Date.now() }));
+        enterApp(found);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> लॉगिन करें';
+      }
+    });
+
+    async function tryRestoreSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return;
+        const sess = JSON.parse(raw);
+        if (!sess || !sess.memberId) return;
+
+        let u = members.find(m => m.id === sess.memberId);
+        if (u) {
+          enterApp(u);
+          fetchFreshMembers(6000).then(list => {
+            const updated = list.find(m => m.id === sess.memberId);
+            if (updated) { currentUser = updated; refreshAllActiveViews(); }
+          });
+        } else {
+          const list = await fetchFreshMembers(6000);
+          u = list.find(m => m.id === sess.memberId);
+          if (u) enterApp(u);
+          else localStorage.removeItem(SESSION_KEY);
+        }
+      } catch (e) {}
+    }
+
+    function enterApp(user) {
+      currentUser = user;
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('appShell').classList.add('flex');
+
+      initYearMonthSelects();
+      applyBranding();
+
+      if (isAdmin(user)) {
+        document.getElementById('ownerNav').classList.remove('hidden');
+        document.getElementById('ownerMain').classList.remove('hidden');
+        document.getElementById('memberMain').classList.add('hidden');
+        switchTab(activeTab || 'dashboard');
+      } else {
+        document.getElementById('ownerNav').classList.add('hidden');
+        document.getElementById('ownerMain').classList.add('hidden');
+        document.getElementById('memberMain').classList.remove('hidden');
+        renderMemberDashboard(user, document.getElementById('memberMain'), false);
+      }
+    }
+
+    function confirmLogout() {
+      askConfirm('लॉगआउट करें?', 'क्या आप वाकई इस अकाउंट से लॉगआउट करना चाहते हैं?', () => {
+        localStorage.removeItem(SESSION_KEY);
+        currentUser = null;
+        document.getElementById('appShell').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+        document.getElementById('loginPassword').value = '';
+        document.getElementById('loginErrorBox').classList.add('hidden');
+      });
+    }
+
+    function openForgotModal() {
+      document.getElementById('fpMobile').value = '';
+      document.getElementById('fpMobileMsg').textContent = '';
+      openModal('forgotModal');
+    }
+
+    async function sendForgotRequest(via) {
+      if (!validateMobileField('fpMobile', 'fpMobileMsg')) {
+        return showToast('कृपया सही 10 अंकों का मोबाइल नंबर दर्ज करें।', 'error');
+      }
+      const mob = normalizeMobile(document.getElementById('fpMobile').value);
+      const list = await fetchFreshMembers(4000);
+      const u = list.find(m => normalizeMobile(m.mobile) === mob);
+      if (!u) return showToast('यह मोबाइल नंबर रजिस्टर्ड नहीं है।', 'error');
+      const owner = list.find(m => isMainOwner(m)) || list.find(m => isOwner(m));
+      if (!owner) return showToast('ओनर का नंबर उपलब्ध नहीं है।', 'error');
+
+      const msg = `नमस्ते ओनर जी,\nमैं ${u.name} (मोबाइल: ${u.mobile}) "${settings.teamName}" का पासवर्ड भूल गया हूँ। कृपया मेरा पासवर्ड रीसेट कर दें।`;
+      const enc = encodeURIComponent(msg);
+      if (via === 'wa') window.open(`https://wa.me/91${normalizeMobile(owner.mobile)}?text=${enc}`, '_blank');
+      else window.location.href = `sms:+91${normalizeMobile(owner.mobile)}?body=${enc}`;
+      closeModal('forgotModal');
+    }
+
+    // =========================================================================
+    // 6. BRANDING & NAVIGATION
+    // =========================================================================
+    function applyBranding() {
+      const name = settings.teamName || 'सारथी टीम';
+      document.title = `${name} - फंड व लोन पोर्टल`;
+      document.getElementById('loginTeamName').textContent = name;
+      document.getElementById('hdrTeamName').textContent = name;
+
+      const logoHtml = settings.logo
+        ? `<img src="${settings.logo}" alt="Logo" class="w-full h-full object-cover" />`
+        : `<i class="fa-solid fa-shield-heart text-white text-xl"></i>`;
+      document.getElementById('loginLogoBox').innerHTML = logoHtml;
+      document.getElementById('hdrLogoBox').innerHTML = logoHtml;
+
+      const subWrap = document.getElementById('loginSubtitleWrap');
+      if (settings.frontSubtitle && settings.frontSubtitle.trim()) {
+        document.getElementById('loginSubtitleText').textContent = settings.frontSubtitle;
+        subWrap.classList.remove('hidden');
+      } else {
+        subWrap.classList.add('hidden');
+      }
+
+      ['loginBannerWrap', 'dashBannerWrap'].forEach((wId, idx) => {
+        const w = document.getElementById(wId);
+        const img = document.getElementById(idx === 0 ? 'loginBannerImg' : 'dashBannerImg');
+        if (settings.banner) { img.src = settings.banner; w.classList.remove('hidden'); }
+        else w.classList.add('hidden');
+      });
+
+      if (currentUser) {
+        document.getElementById('hdrUserPhoto').src = currentUser.photo || DEFAULT_AVATAR;
+        document.getElementById('hdrUserName').textContent = currentUser.name;
+        document.getElementById('hdrUserRole').textContent = roleLabel(currentUser);
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const panel = document.getElementById(`panel-${tab}`);
+      if (panel) panel.classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('tab-active', b.dataset.tab === tab));
+      refreshAllActiveViews();
+    }
+
+    function refreshAllActiveViews() {
+      if (!currentUser) return;
+      applyBranding();
+      updateTrashBadge();
+
+      if (!isAdmin(currentUser)) {
+        renderMemberDashboard(currentUser, document.getElementById('memberMain'), false);
+      } else {
+        if (activeTab === 'dashboard') renderDashboard();
+        else if (activeTab === 'myaccount') renderMemberDashboard(currentUser, document.getElementById('panel-myaccount'), true);
+        else if (activeTab === 'members') renderMembersTab();
+        else if (activeTab === 'folders') renderFoldersTab();
+        else if (activeTab === 'reports') populateReportSelects();
+        else if (activeTab === 'settings') {
+          renderSettingsTab();
+          if (settingsSub === 'logs') renderAuditTab();
+          if (settingsSub === 'trash') renderTrashTab();
+        }
+      }
+
+      // Live-refresh open Ledger Modal & All-Time Deposit History Modal
+      if (openLedgerState.memberId) {
+        const lm = members.find(x => x.id === openLedgerState.memberId);
+        if (lm) renderMemberDashboard(lm, document.getElementById('ledgerBody'), openLedgerState.isAdminMode);
+      }
+      if (openHistoryState.memberId) {
+        renderDepositHistoryModalContent();
+      }
+    }
+
+    function initYearMonthSelects() {
+      const cy = new Date().getFullYear();
+      const years = [];
+      for (let y = cy + 2; y >= cy - 6; y--) years.push(y);
+      const yOpts = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      const mOpts = MONTHS_HI.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
+
+      ['calcYear','dYear','repYear'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.options.length) { el.innerHTML = yOpts; el.value = cy; }
+      });
+      const cm = document.getElementById('calcMonth');
+      if (cm && !cm.options.length) {
+        cm.innerHTML = `<option value="all">पूरा वर्ष (सभी महीने)</option>` + mOpts;
+        cm.value = 'all';
+      }
+      ['dMonth','repStartMonth','repEndMonth'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.options.length) { el.innerHTML = mOpts; el.value = new Date().getMonth() + 1; }
+      });
+    }
+
+    // =========================================================================
+    // 7. LOAN INTEREST CALCULATOR
+    // =========================================================================
+    function calcLoanStats(loan) {
+      const principal = Number(loan.amount) || 0;
+      const rate = Number(loan.rate) || 0;
+      const start = new Date(loan.date || todayStr());
+      const now = new Date();
+      const days = Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
+      const months = days / 30;
+      let interest = loan.rateType === 'yearly'
+        ? (principal * rate * (days / 365)) / 100
+        : (principal * rate * months) / 100;
+      if (loan.status === 'paid') interest = 0;
+
+      const repaid = (loan.repayments || []).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const totalDue = loan.status === 'paid' ? 0 : Math.max(0, Math.round(principal + interest - repaid));
+      return { principal, interest: Math.round(interest), repaid: Math.round(repaid), totalDue, days };
+    }
+
+    // =========================================================================
+    // 8. DASHBOARD & SMART CALCULATOR
+    // =========================================================================
+    function calcSelectAll(on) {
+      if (on) members.forEach(m => calcSelected.add(m.id));
+      else calcSelected.clear();
+      renderDashboard();
+    }
+    function toggleCalcMember(id) {
+      if (calcSelected.has(id)) calcSelected.delete(id);
+      else calcSelected.add(id);
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      if (!calcInited && members.length) { members.forEach(m => calcSelected.add(m.id)); calcInited = true; }
+      const yr = Number(document.getElementById('calcYear').value) || new Date().getFullYear();
+      const mo = document.getElementById('calcMonth').value;
+      const q = (document.getElementById('calcSearch').value || '').toLowerCase().trim();
+
+      const visMembers = members.filter(m => !q || (m.name||'').toLowerCase().includes(q) || (m.mobile||'').includes(q));
+      document.getElementById('calcCheckboxes').innerHTML = visMembers.map(m => {
+        const on = calcSelected.has(m.id);
+        return `<label class="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer flex items-center gap-1.5 transition ${on ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-300'}">
+          <input type="checkbox" ${on?'checked':''} onchange="toggleCalcMember('${m.id}')" class="accent-amber-400" />${esc(m.name)}
+        </label>`;
+      }).join('') || `<span class="text-xs text-slate-400">कोई मेंबर नहीं मिला</span>`;
+
+      const selDeps = deposits.filter(d => calcSelected.has(d.memberId) && Number(d.year) === yr && (mo === 'all' || Number(d.month) === Number(mo)));
+      const totalDep = selDeps.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+
+      const selLoans = loans.filter(l => calcSelected.has(l.memberId) && l.status === 'active');
+      let totalLoan = 0, totalInt = 0, totalRepaid = 0;
+      selLoans.forEach(l => {
+        const st = calcLoanStats(l);
+        totalLoan += st.principal; totalInt += st.interest; totalRepaid += st.repaid;
+      });
+      const netBal = totalDep - (totalLoan - totalRepaid);
+
+      document.getElementById('calcKpis').innerHTML = `
+        <div class="p-4 rounded-2xl emerald-grad text-white shadow-sm">
+          <div class="text-[11px] font-bold text-white/90">कुल जमा (${mo==='all'?yr:MONTHS_HI[mo-1]+' '+yr})</div>
+          <div class="text-xl font-extrabold mt-1">${inr(totalDep)}</div>
+        </div>
+        <div class="p-4 rounded-2xl orange-grad text-white shadow-sm">
+          <div class="text-[11px] font-bold text-white/90">सक्रिय लोन मूलधन</div>
+          <div class="text-xl font-extrabold mt-1">${inr(totalLoan)}</div>
+        </div>
+        <div class="p-4 rounded-2xl amber-grad text-slate-950 shadow-sm">
+          <div class="text-[11px] font-bold text-slate-900/80">चालू कुल ब्याज</div>
+          <div class="text-xl font-extrabold mt-1">${inr(totalInt)}</div>
+        </div>
+        <div class="p-4 rounded-2xl brand-grad text-white shadow-sm">
+          <div class="text-[11px] font-bold text-white/90">अनुमानित नेट फंड</div>
+          <div class="text-xl font-extrabold mt-1">${inr(netBal)}</div>
+        </div>
+      `;
+
+      renderDepositsTable();
+      renderLoansTable();
+    }
+
+    function renderDepositsTable() {
+      const q = (document.getElementById('depListSearch')?.value || '').toLowerCase().trim();
+      const sorted = [...deposits].sort((a,b) => (b.createdAt||b.date||'').localeCompare(a.createdAt||a.date||''));
+      const list = sorted.filter(d => {
+        if (!q) return true;
+        const m = members.find(x => x.id === d.memberId);
+        const hay = `${m?.name||''} ${m?.mobile||''} ${MONTHS_HI[(d.month||1)-1]} ${d.year} ${d.date} ${d.amount} ${d.note||''}`.toLowerCase();
+        return hay.includes(q);
+      });
+      document.getElementById('depositsTableBody').innerHTML = list.length ? list.map(d => {
+        const m = members.find(x => x.id === d.memberId);
+        const isZero = Number(d.amount) === 0;
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-3 font-bold text-slate-800 cursor-pointer" onclick="openMemberLedger('${d.memberId}')">${esc(m?.name || '—')}<div class="text-[10px] text-slate-500">${esc(m?.mobile || '')}</div></td>
+          <td class="p-3 font-bold text-indigo-700">${MONTHS_HI[(d.month||1)-1]} ${d.year}</td>
+          <td class="p-3 text-slate-600 text-xs">${esc(d.date)}${d.createdAt ? `<div class="text-[10px] text-slate-400">⏱️ ${fmtDateTime(d.createdAt)}</div>`:''}${d.note ? `<div class="text-[10px] text-slate-500">${esc(d.note)}</div>`:''}</td>
+          <td class="p-3 text-right font-extrabold ${isZero ? 'text-amber-700' : 'text-emerald-700'}">${isZero ? '₹0 दर्ज' : inr(d.amount)}</td>
+          <td class="p-3 text-center whitespace-nowrap">
+            ${d.receiptPhoto ? `<button onclick="viewMedia('${d.receiptPhoto}','रसीद फोटो')" class="px-2 py-1 rounded-lg bg-sky-50 text-sky-700 text-xs font-bold mr-1" title="रसीद"><i class="fa-solid fa-image"></i></button>` : ''}
+            <button onclick="openDepositModal('','','','${d.id}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold mr-1" title="एडिट">✏️</button>
+            <button onclick="deleteDeposit('${d.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold" title="डिलीट">🗑️</button>
+          </td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="5" class="p-5 text-center text-slate-400 font-bold">कोई जमा रिकॉर्ड नहीं मिला</td></tr>`;
+    }
+
+    function renderLoansTable() {
+      const q = (document.getElementById('loanListSearch')?.value || '').toLowerCase().trim();
+      const sorted = [...loans].sort((a,b) => (b.date||'').localeCompare(a.date||''));
+      const list = sorted.filter(l => {
+        if (!q) return true;
+        const m = members.find(x => x.id === l.memberId);
+        return `${m?.name||''} ${m?.mobile||''} ${l.amount} ${l.status} ${l.note||''}`.toLowerCase().includes(q);
+      });
+      document.getElementById('loansTableContainer').innerHTML = list.length ? list.map(l => {
+        const m = members.find(x => x.id === l.memberId);
+        const st = calcLoanStats(l);
+        return `<div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-slate-800 text-sm">${esc(m?.name||'—')} <span class="text-xs text-slate-500">(${esc(m?.mobile||'')})</span></div>
+              <div class="text-xs text-slate-600 font-semibold">तारीख: ${esc(l.date)} • दर: ${l.rate}% (${l.rateType==='yearly'?'वार्षिक':'मासिक'}) • <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${l.status==='paid'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}">${l.status==='paid'?'चुक्ता':'चालू'}</span></div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${l.docPhoto ? `<button onclick="viewMedia('${l.docPhoto}','लोन कागज़ात')" class="px-2.5 py-1.5 rounded-xl bg-sky-100 text-sky-700 text-xs font-bold">📄 फोटो</button>` : ''}
+              <button onclick="openRepayModal('${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">+ किस्त</button>
+              <button onclick="openLoanModal('','${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-100 text-indigo-700 text-xs font-bold">✏️ एडिट</button>
+              <button onclick="deleteLoan('${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold">🗑️ डिलीट</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="bg-white p-2 rounded-xl border">मूलधन: <b>${inr(st.principal)}</b></div>
+            <div class="bg-white p-2 rounded-xl border">ब्याज (${st.days} दिन): <b class="text-purple-700">${inr(st.interest)}</b></div>
+            <div class="bg-white p-2 rounded-xl border">जमा किस्त: <b class="text-emerald-700">${inr(st.repaid)}</b></div>
+            <div class="bg-white p-2 rounded-xl border">कुल बकाया: <b class="text-rose-700">${inr(st.totalDue)}</b></div>
+          </div>
+          ${(l.repayments && l.repayments.length) ? `<div class="pt-1 space-y-1">
+            <div class="text-[11px] font-extrabold text-slate-600">जमा किस्तें:</div>
+            ${l.repayments.map(r => `<div class="flex items-center justify-between bg-white px-3 py-1.5 rounded-xl border text-xs">
+              <span>${esc(r.date)} — <b class="text-emerald-700">${Number(r.amount)===0?'₹0 दर्ज':inr(r.amount)}</b> ${r.note?`(${esc(r.note)})`:''}</span>
+              <span>
+                <button onclick="openRepayModal('${l.id}','${r.id}')" class="text-indigo-600 font-bold mr-2">✏️</button>
+                <button onclick="deleteRepayment('${l.id}','${r.id}')" class="text-rose-600 font-bold">🗑️</button>
+              </span>
+            </div>`).join('')}
+          </div>` : ''}
+        </div>`;
+      }).join('') : `<div class="p-6 text-center text-slate-400 font-bold text-sm">कोई लोन रिकॉर्ड नहीं मिला</div>`;
+    }
+
+    // =========================================================================
+    // 9. MEMBERS & ACCESS MANAGEMENT
+    // =========================================================================
+    function setMemberSubTab(t) {
+      memberSubTab = t;
+      document.getElementById('mSub-all').className = `px-3.5 py-2 rounded-xl text-xs font-extrabold ${t==='all'?'bg-indigo-600 text-white':'bg-slate-100 text-slate-700'}`;
+      document.getElementById('mSub-creds').className = `px-3.5 py-2 rounded-xl text-xs font-extrabold ${t==='creds'?'bg-indigo-600 text-white':'bg-slate-100 text-slate-700'}`;
+      renderMembersTab();
+    }
+
+    function renderMembersTab() {
+      const q = (document.getElementById('memberSearch')?.value || '').toLowerCase().trim();
+      const filtered = members.filter(m => !q || (m.name||'').toLowerCase().includes(q) || (m.mobile||'').includes(q) || (m.address||'').toLowerCase().includes(q));
+
+      if (memberSubTab === 'creds') {
+        document.getElementById('membersSplitView').classList.add('hidden');
+        document.getElementById('membersCredsView').classList.remove('hidden');
+        document.getElementById('credsTableBody').innerHTML = filtered.map(m => `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-bold text-slate-800">${esc(m.name)} <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${roleLabel(m)}</span></td>
+            <td class="p-3 font-bold">${esc(m.mobile)}</td>
+            <td class="p-3 font-mono font-bold text-slate-700">${isMainOwner(m) ? '••••••••' : esc(m.password)}</td>
+            <td class="p-3 text-center whitespace-nowrap">
+              ${!isMainOwner(m) ? `<button onclick="openNotifyModal('${m.mobile}', buildWelcomeMsg('${m.id}'))" class="px-2.5 py-1 rounded-lg bg-green-50 text-green-700 text-xs font-bold mr-1">📤 भेजें</button>` : ''}
+              ${!isMainOwner(m) ? `<button onclick="openMemberModal('${m.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">✏️ एडिट</button>` : ''}
+            </td>
+          </tr>
+        `).join('');
+        return;
+      }
+
+      document.getElementById('membersSplitView').classList.remove('hidden');
+      document.getElementById('membersCredsView').classList.add('hidden');
+
+      const admins = filtered.filter(m => isAdmin(m));
+      const regs = filtered.filter(m => !isAdmin(m));
+      document.getElementById('adminCount').textContent = admins.length;
+      document.getElementById('regMemberCount').textContent = regs.length;
+
+      const card = m => `
+        <div class="p-4 rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition space-y-3">
+          <div class="flex items-center gap-3 cursor-pointer" onclick="openMemberLedger('${m.id}')">
+            <img src="${m.photo || DEFAULT_AVATAR}" alt="${esc(m.name)}" class="w-12 h-12 rounded-2xl object-cover border border-indigo-200 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="font-extrabold text-slate-800 text-sm truncate">${esc(m.name)}</div>
+              <div class="text-xs font-bold text-slate-500">${esc(m.mobile)} • <span class="text-indigo-600">${roleLabel(m)}</span></div>
+              ${m.address ? `<div class="text-[11px] text-slate-400 truncate">${esc(m.address)}</div>` : ''}
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
+            <button onclick="openMemberLedger('${m.id}')" class="flex-1 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold">📖 विवरण</button>
+            <button onclick="previewMemberView('${m.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-extrabold" title="मेंबर व्यू देखें">👁️ व्यू</button>
+            ${!isMainOwner(m) ? `
+              <button onclick="openMemberModal('${m.id}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-extrabold">✏️</button>
+              <button onclick="deleteMember('${m.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-extrabold">🗑️</button>
+            ` : ''}
+          </div>
+        </div>`;
+
+      document.getElementById('adminsGrid').innerHTML = admins.map(card).join('') || `<div class="text-xs text-slate-400">कोई रिकॉर्ड नहीं</div>`;
+      document.getElementById('regMembersGrid').innerHTML = regs.map(card).join('') || `<div class="text-xs text-slate-400">कोई मेंबर नहीं</div>`;
+    }
+
+    // =========================================================================
+    // 10. MEMBER DETAIL VIEW + CLICKABLE "कुल जमा" HISTORY + DIRECT EDIT/DELETE
+    // =========================================================================
+    function openMemberLedger(memberId) {
+      const m = members.find(x => x.id === memberId);
+      if (!m) return;
+      openLedgerState = { memberId, isAdminMode: true };
+      document.getElementById('ledgerModalTitle').innerHTML = `<i class="fa-solid fa-book-open"></i> मेंबर का पूरा विवरण`;
+      renderMemberDashboard(m, document.getElementById('ledgerBody'), true);
+      openModal('ledgerModal');
+    }
+
+    function previewMemberView(memberId) {
+      const m = members.find(x => x.id === memberId);
+      if (!m) return;
+      openLedgerState = { memberId, isAdminMode: false };
+      document.getElementById('ledgerModalTitle').innerHTML = `<i class="fa-solid fa-eye"></i> मेंबर व्यू प्रीव्यू (${esc(m.name)})`;
+      renderMemberDashboard(m, document.getElementById('ledgerBody'), false);
+      openModal('ledgerModal');
+    }
+
+    function openDepositHistoryModal(memberId, isAdminMode, initialYear = 'all') {
+      openHistoryState = { memberId, isAdminMode, yearFilter: initialYear };
+      document.getElementById('dhSearch').value = '';
+      renderDepositHistoryModalContent();
+      openModal('depositHistoryModal');
+    }
+
+    function setHistoryYearFilter(yr) {
+      openHistoryState.yearFilter = yr;
+      renderDepositHistoryModalContent();
+    }
+
+    function renderDepositHistoryModalContent() {
+      const m = members.find(x => x.id === openHistoryState.memberId);
+      if (!m) return;
+      const mDeps = deposits.filter(d => d.memberId === m.id);
+      const grandTotal = mDeps.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+
+      document.getElementById('dhTitle').innerHTML = `<i class="fa-solid fa-clock-rotate-left"></i> ${esc(m.name)} — कुल जमा इतिहास`;
+      document.getElementById('dhSub').textContent = `सभी सालों का कुल जमा: ${inr(grandTotal)} (${mDeps.length} एंट्री)`;
+
+      // Year-wise breakdown pills
+      const yearMap = {};
+      mDeps.forEach(d => {
+        const y = Number(d.year) || new Date().getFullYear();
+        yearMap[y] = (yearMap[y] || 0) + (Number(d.amount) || 0);
+      });
+      const years = Object.keys(yearMap).map(Number).sort((a,b) => b - a);
+      const curF = String(openHistoryState.yearFilter);
+
+      let pillsHtml = `<button onclick="setHistoryYearFilter('all')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${curF==='all' ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">सभी साल (${inr(grandTotal)})</button>`;
+      years.forEach(y => {
+        pillsHtml += `<button onclick="setHistoryYearFilter('${y}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${curF===String(y) ? 'bg-indigo-600 text-white shadow' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'}">${y} (${inr(yearMap[y])})</button>`;
+      });
+      document.getElementById('dhYearPills').innerHTML = pillsHtml;
+
+      renderDepositHistoryList();
+    }
+
+    function renderDepositHistoryList() {
+      const m = members.find(x => x.id === openHistoryState.memberId);
+      if (!m) return;
+      const q = (document.getElementById('dhSearch')?.value || '').toLowerCase().trim();
+      const yf = String(openHistoryState.yearFilter);
+      const canEd = openHistoryState.isAdminMode && isAdmin(currentUser);
+
+      const list = deposits
+        .filter(d => d.memberId === m.id && (yf === 'all' || String(d.year) === yf))
+        .sort((a,b) => (b.createdAt || b.date || '').localeCompare(a.createdAt || a.date || ''))
+        .filter(d => {
+          if (!q) return true;
+          const hay = `${d.amount} ${MONTHS_HI[(d.month||1)-1]} ${d.year} ${d.date} ${d.note||''} ${d.createdBy||''}`.toLowerCase();
+          return hay.includes(q);
+        });
+
+      document.getElementById('dhList').innerHTML = list.length ? list.map(d => {
+        const isZero = Number(d.amount) === 0;
+        const addedTime = fmtDateTime(d.createdAt || d.updatedAt);
+        return `<div class="p-3.5 rounded-2xl border ${isZero ? 'border-amber-200 bg-amber-50/50' : 'border-emerald-200 bg-emerald-50/40'} space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-1 rounded-xl text-sm font-extrabold ${isZero ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600 text-white'}">${isZero ? '₹0 दर्ज' : inr(d.amount)}</span>
+              <span class="text-sm font-extrabold text-slate-800">${MONTHS_HI[(d.month||1)-1]} ${d.year}</span>
+            </div>
+            ${canEd ? `<div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openDepositModal('','','','${d.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-xs font-extrabold">✏️ एडिट</button>
+              <button onclick="deleteDeposit('${d.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-extrabold">🗑️ डिलीट</button>
+            </div>` : ''}
+          </div>
+          <div class="text-xs font-semibold text-slate-600 space-y-0.5">
+            <div>📅 जमा तारीख: <b class="text-slate-800">${esc(d.date)}</b></div>
+            ${addedTime ? `<div>⏱️ कब जोड़ा गया: <b class="text-slate-800">${addedTime}</b>${d.createdBy ? ` • द्वारा: <b>${esc(d.createdBy)}</b>` : ''}</div>` : (d.createdBy ? `<div>👤 द्वारा: <b>${esc(d.createdBy)}</b></div>` : '')}
+            ${d.note ? `<div>📝 नोट: ${esc(d.note)}</div>` : ''}
+          </div>
+          ${d.receiptPhoto ? `<button onclick="viewMedia('${d.receiptPhoto}','रसीद फोटो')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-sky-200 text-sky-700 text-xs font-bold"><i class="fa-solid fa-image"></i> रसीद फोटो देखें</button>` : ''}
+        </div>`;
+      }).join('') : `<div class="p-8 text-center text-slate-400 font-bold text-sm">कोई जमा इतिहास नहीं मिला।</div>`;
+    }
+
+    function renderMemberDashboard(m, container, isAdminMode) {
+      const cy = new Date().getFullYear();
+      const mDeps = deposits.filter(d => d.memberId === m.id);
+      const yr = Number(container.dataset.year) || cy;
+
+      // Year-wise summary across ALL years
+      const yearMap = {};
+      mDeps.forEach(d => {
+        const y = Number(d.year) || cy;
+        yearMap[y] = (yearMap[y] || 0) + (Number(d.amount) || 0);
+      });
+      const depositYears = Object.keys(yearMap).map(Number).sort((a,b) => b - a);
+      const yearSummaryLine = depositYears.length ? depositYears.map(y => `${y}: ${inr(yearMap[y])}`).join(' • ') : '';
+
+      const yrDeps = mDeps.filter(d => Number(d.year) === yr);
+      const totalYrDep = yrDeps.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+      const totalAllDep = mDeps.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+
+      const mLoans = loans.filter(l => l.memberId === m.id);
+      const activeLoans = mLoans.filter(l => l.status === 'active');
+      const totalLoanPrincipal = activeLoans.reduce((s, l) => s + calcLoanStats(l).principal, 0);
+      const totalLoanInterest = activeLoans.reduce((s, l) => s + calcLoanStats(l).interest, 0);
+      const totalLoanDue = activeLoans.reduce((s, l) => s + calcLoanStats(l).totalDue, 0);
+
+      const canEd = isAdminMode && isAdmin(currentUser);
+      const mvc = settings.memberViewControls || { showBanner: true, showLoans: true, showPdf: true };
+
+      const allYearsSet = new Set([cy + 1, cy, cy - 1, cy - 2, cy - 3, cy - 4, ...depositYears, yr]);
+      const yearOpts = Array.from(allYearsSet).sort((a,b) => b - a).map(y => `<option value="${y}" ${y===yr?'selected':''}>${y}</option>`).join('');
+      const containerId = container.id;
+
+      container.innerHTML = `
+        ${!isAdminMode && mvc.showBanner && settings.banner ? `<div class="rounded-3xl overflow-hidden shadow border border-slate-200 banner-ratio"><img src="${settings.banner}" class="w-full h-full object-cover"/></div>` : ''}
+
+        <!-- Profile Header -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <img src="${m.photo || DEFAULT_AVATAR}" alt="${esc(m.name)}" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-indigo-200 shadow shrink-0" />
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-800">${esc(m.name)}</h2>
+              ${m.fatherName ? `<div class="text-xs font-bold text-slate-600">पिता: ${esc(m.fatherName)}</div>` : ''}
+              <div class="text-xs font-bold text-indigo-600">${esc(m.mobile)} • ${roleLabel(m)}</div>
+              ${m.address ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(m.address)}</div>` : ''}
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${canEd ? `
+              <button onclick="openDepositModal('${m.id}',${yr})" class="px-3.5 py-2 rounded-xl emerald-grad text-white text-xs font-extrabold shadow">+ जमा</button>
+              <button onclick="openLoanModal('${m.id}')" class="px-3.5 py-2 rounded-xl orange-grad text-white text-xs font-extrabold shadow">+ लोन</button>
+            ` : ''}
+            ${(isAdminMode || mvc.showPdf) ? `<button onclick="generatePrintablePDF(true,'${m.id}',${yr})" class="px-3.5 py-2 rounded-xl brand-grad text-white text-xs font-extrabold shadow">📄 PDF</button>` : ''}
+          </div>
+        </div>
+
+        <!-- 4 COLORFUL SUMMARY CARDS (GREEN "कुल जमा" IS FULLY CLICKABLE) -->
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" onclick="openDepositHistoryModal('${m.id}', ${isAdminMode}, 'all')"
+            class="emerald-grad text-white rounded-3xl p-4 text-left shadow-md hover:brightness-105 active:scale-[0.98] transition cursor-pointer relative overflow-hidden">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white/90">कुल जमा</span>
+              <span class="text-[10px] font-extrabold bg-white/20 px-2 py-0.5 rounded-full">इतिहास 👆</span>
+            </div>
+            <div class="text-2xl sm:text-3xl font-extrabold mt-1">${inr(totalAllDep)}</div>
+            ${yearSummaryLine ? `<div class="text-[10px] font-bold text-white/95 mt-1 truncate">${yearSummaryLine}</div>` : ''}
+            <div class="text-[10px] font-bold text-emerald-100 mt-1">कब-कब जुड़ा? देखने के लिए क्लिक करें</div>
+          </button>
+
+          <div class="orange-grad text-white rounded-3xl p-4 shadow-md">
+            <div class="text-xs font-bold text-white/90">लोन मूलधन</div>
+            <div class="text-2xl sm:text-3xl font-extrabold mt-1">${inr(totalLoanPrincipal)}</div>
+          </div>
+
+          <div class="amber-grad text-slate-950 rounded-3xl p-4 shadow-md">
+            <div class="text-xs font-bold text-slate-900/80">चालू ब्याज</div>
+            <div class="text-2xl sm:text-3xl font-extrabold mt-1">${inr(totalLoanInterest)}</div>
+          </div>
+
+          <div class="rose-grad text-white rounded-3xl p-4 shadow-md">
+            <div class="text-xs font-bold text-white/90">बकाया लोन</div>
+            <div class="text-2xl sm:text-3xl font-extrabold mt-1">${inr(totalLoanDue)}</div>
+          </div>
+        </div>
+
+        <!-- Direct Pill Button for Full Deposit History / Delete -->
+        <button type="button" onclick="openDepositHistoryModal('${m.id}', ${isAdminMode}, 'all')"
+          class="w-full py-2.5 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-clock-rotate-left"></i> 📜 कुल जमा का पूरा इतिहास देखें ${canEd ? '/ एडिट व डिलीट करें' : ''}
+        </button>
+
+        <!-- 12-MONTH DEPOSIT RECORD -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-calendar-days text-indigo-600"></i> 12 महीने का जमा रिकॉर्ड
+            </h3>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-800 text-xs font-extrabold">${yr} कुल: ${inr(totalYrDep)}</span>
+              <select onchange="document.getElementById('${containerId}').dataset.year=this.value; renderMemberDashboard(members.find(x=>x.id==='${m.id}'), document.getElementById('${containerId}'), ${isAdminMode})"
+                class="px-3 py-1.5 rounded-xl border-2 border-slate-800 text-xs font-extrabold bg-white">${yearOpts}</select>
+              ${canEd ? `<button onclick="openDepositModal('${m.id}',${yr})" class="px-3 py-1.5 rounded-xl emerald-grad text-white text-xs font-extrabold shadow">+ जमा</button>` : ''}
+            </div>
+          </div>
+
+          <!-- Quick-jump year pills if deposits exist in any year -->
+          ${depositYears.length ? `<div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-500">जमा वाले साल:</span>
+            ${depositYears.map(y => `<button type="button" onclick="document.getElementById('${containerId}').dataset.year=${y}; renderMemberDashboard(members.find(x=>x.id==='${m.id}'), document.getElementById('${containerId}'), ${isAdminMode})"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition ${y===yr ? 'bg-indigo-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${y} (${inr(yearMap[y])})</button>`).join('')}
+          </div>` : ''}
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${MONTHS_HI.map((mn, idx) => {
+              const list = yrDeps.filter(d => Number(d.month) === idx + 1);
+              const sum = list.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+              const hasEntry = list.length > 0;
+              const paid = sum > 0;
+              const cardCls = paid ? 'bg-emerald-50/75 border-emerald-200' : (hasEntry ? 'bg-amber-50/75 border-amber-200' : 'bg-rose-50/30 border-rose-100');
+              const badgeCls = paid ? 'bg-emerald-600 text-white' : (hasEntry ? 'bg-amber-500 text-slate-950' : 'bg-rose-100 text-rose-700');
+              const badgeTxt = paid ? 'जमा' : (hasEntry ? '₹0 दर्ज' : 'बाकी');
+
+              return `<div class="p-3.5 rounded-2xl border ${cardCls} space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-extrabold text-slate-800">${mn}</span>
+                  <div class="flex items-center gap-1.5">
+                    ${hasEntry && canEd ? `<button type="button" onclick="openDepositModal('${m.id}',${yr},${idx+1})" class="px-2 py-0.5 rounded-lg bg-white border border-emerald-300 text-emerald-700 text-[10px] font-extrabold">+ और</button>` : ''}
+                    <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${badgeCls}">${badgeTxt}</span>
+                  </div>
+                </div>
+
+                ${hasEntry ? `
+                  <div class="text-lg font-extrabold ${paid ? 'text-emerald-700' : 'text-amber-700'}">${paid ? inr(sum) : '₹0 दर्ज'}</div>
+                  <div class="space-y-1.5 pt-1 border-t border-slate-200/80">
+                    ${list.map(d => {
+                      const isZ = Number(d.amount) === 0;
+                      return `<div class="bg-white/90 rounded-xl p-2 border border-slate-200/80 space-y-1">
+                        <div class="flex items-center justify-between gap-1 text-xs">
+                          <span class="font-extrabold ${isZ?'text-amber-700':'text-emerald-700'}">${isZ ? '₹0 दर्ज' : inr(d.amount)}</span>
+                          <span class="text-[11px] font-bold text-slate-500">${esc(d.date)}</span>
+                        </div>
+                        ${d.note ? `<div class="text-[10px] text-slate-500">${esc(d.note)}</div>` : ''}
+                        <div class="flex items-center justify-between pt-0.5">
+                          <span>${d.receiptPhoto ? `<button type="button" onclick="viewMedia('${d.receiptPhoto}','रसीद')" class="text-[11px] font-bold text-sky-600">🖼️ रसीद</button>` : ''}</span>
+                          ${canEd ? `<div class="flex items-center gap-1.5">
+                            <button type="button" onclick="openDepositModal('','','','${d.id}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-extrabold">✏️ एडिट</button>
+                            <button type="button" onclick="deleteDeposit('${d.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-extrabold">🗑️ हटाएं</button>
+                          </div>` : ''}
+                        </div>
+                      </div>`;
+                    }).join('')}
+                  </div>
+                ` : `
+                  ${canEd ? `<button type="button" onclick="openDepositModal('${m.id}',${yr},${idx+1})" class="text-xs font-extrabold text-rose-600 hover:text-rose-800 pt-1 block">+ जमा चढ़ाएँ</button>` : `<div class="text-xs font-bold text-slate-400">जमा नहीं हुआ</div>`}
+                `}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- LOANS SECTION -->
+        ${(isAdminMode || mvc.showLoans) ? `
+        <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-hand-holding-dollar text-orange-600"></i> लोन व ब्याज विवरण</h3>
+          ${mLoans.length ? mLoans.map(l => {
+            const st = calcLoanStats(l);
+            return `<div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-slate-800">तारीख: ${esc(l.date)} • ${l.rate}% (${l.rateType==='yearly'?'वार्षिक':'मासिक'}) • ${l.status==='paid'?'चुक्ता':'चालू'}</div>
+                ${canEd ? `<div class="flex gap-1.5">
+                  <button onclick="openRepayModal('${l.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">+ किस्त</button>
+                  <button onclick="openLoanModal('','${l.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-700 text-[11px] font-bold">✏️</button>
+                  <button onclick="deleteLoan('${l.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold">🗑️</button>
+                </div>` : ''}
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div class="bg-white p-2 rounded-xl border">मूलधन: <b>${inr(st.principal)}</b></div>
+                <div class="bg-white p-2 rounded-xl border">ब्याज: <b class="text-purple-700">${inr(st.interest)}</b></div>
+                <div class="bg-white p-2 rounded-xl border">जमा किस्त: <b class="text-emerald-700">${inr(st.repaid)}</b></div>
+                <div class="bg-white p-2 rounded-xl border">बकाया: <b class="text-rose-700">${inr(st.totalDue)}</b></div>
+              </div>
+            </div>`;
+          }).join('') : `<div class="text-xs text-slate-400 font-bold">कोई लोन रिकॉर्ड नहीं है।</div>`}
+        </div>` : ''}
+      `;
+    }
+
+    // =========================================================================
+    // 11. CRUD OPERATIONS (WITH ₹0 SUPPORT, EDIT, DELETE -> TRASH, NOTIFY)
+    // =========================================================================
+    function filterDropdown(searchId, selectId) {
+      const q = (document.getElementById(searchId)?.value || '').toLowerCase().trim();
+      const sel = document.getElementById(selectId);
+      const prev = sel.value;
+      const list = members.filter(m => !q || (m.name||'').toLowerCase().includes(q) || (m.mobile||'').includes(q));
+      sel.innerHTML = list.map(m => `<option value="${m.id}">${esc(m.name)} (${esc(m.mobile)})</option>`).join('') || `<option value="">कोई मेंबर नहीं</option>`;
+      if (list.some(m => m.id === prev)) sel.value = prev;
+    }
+
+    function openMemberModal(editId = '') {
+      document.getElementById('memberForm').reset();
+      pendingCropped.memberPhoto = null;
+      document.getElementById('mEditId').value = editId;
+      document.getElementById('mMobileMsg').textContent = '';
+      document.getElementById('mJoinDate').value = todayStr();
+      if (editId) {
+        const m = members.find(x => x.id === editId);
+        if (!m) return;
+        document.getElementById('memberModalTitle').innerHTML = '<i class="fa-solid fa-user-pen text-indigo-600"></i> मेंबर एडिट करें';
+        document.getElementById('mName').value = m.name || '';
+        document.getElementById('mFather').value = m.fatherName || '';
+        document.getElementById('mAddress').value = m.address || '';
+        document.getElementById('mMobile').value = m.mobile || '';
+        document.getElementById('mPassword').value = m.password || '';
+        document.getElementById('mRole').value = (m.role === 'manager') ? 'access' : (m.role || 'member');
+        document.getElementById('mJoinDate').value = m.joinDate || todayStr();
+      } else {
+        document.getElementById('memberModalTitle').innerHTML = '<i class="fa-solid fa-user-plus text-indigo-600"></i> नया मेंबर जोड़ें';
+      }
+      openModal('memberModal');
+    }
+
+    document.getElementById('memberForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!validateMobileField('mMobile', 'mMobileMsg')) return showToast('अमान्य मोबाइल नंबर!', 'error');
+      const editId = document.getElementById('mEditId').value;
+      const mob = normalizeMobile(document.getElementById('mMobile').value);
+      const pwd = document.getElementById('mPassword').value.trim();
+      if (!pwd) return showToast('पासवर्ड आवश्यक है।', 'error');
+
+      const dup = members.find(m => normalizeMobile(m.mobile) === mob && m.id !== editId);
+      if (dup) return showToast('यह मोबाइल नंबर पहले से रजिस्टर्ड है!', 'error');
+
+      const existing = editId ? members.find(x => x.id === editId) : null;
+      const obj = {
+        id: editId || uid('mem'),
+        name: document.getElementById('mName').value.trim(),
+        fatherName: document.getElementById('mFather').value.trim(),
+        address: document.getElementById('mAddress').value.trim(),
+        mobile: mob,
+        password: pwd,
+        role: existing?.isMainOwner ? 'owner' : document.getElementById('mRole').value,
+        isMainOwner: !!existing?.isMainOwner,
+        photo: pendingCropped.memberPhoto || existing?.photo || DEFAULT_AVATAR,
+        joinDate: document.getElementById('mJoinDate').value || todayStr()
+      };
+      pendingCropped.memberPhoto = null;
+
+      if (editId) {
+        const idx = members.findIndex(x => x.id === editId);
+        if (idx > -1) members[idx] = obj;
+        await addAudit('मेंबर अपडेट', `${obj.name} (${obj.mobile}) अपडेट किया गया`);
+      } else {
+        members.push(obj);
+        calcSelected.add(obj.id);
+        await addAudit('नया मेंबर', `${obj.name} (${obj.mobile}) को ${roleLabel(obj)} बनाया गया`);
+      }
+      await fsSet(COLS.members, obj.id, obj);
+      closeModal('memberModal');
+      refreshAllActiveViews();
+      showToast('मेंबर सेव हो गया!', 'success');
+      openNotifyModal(obj.mobile, buildWelcomeMsg(obj.id));
+    });
+
+    function deleteMember(id) {
+      const m = members.find(x => x.id === id);
+      if (!m || isMainOwner(m)) return;
+      askConfirm('मेंबर डिलीट करें?', `"${m.name}" को डिलीट फाइल (Trash Bin) में भेजा जाएगा।`, async () => {
+        await moveToTrash('member', `${m.name} (${m.mobile})`, m);
+        members = members.filter(x => x.id !== id);
+        await fsDelete(COLS.members, id);
+        await addAudit('मेंबर डिलीट', `${m.name} (${m.mobile}) को डिलीट फाइल में भेजा गया`);
+        refreshAllActiveViews();
+        showToast('मेंबर डिलीट फाइल में भेजा गया।', 'info');
+      });
+    }
+
+    function openDepositModal(memberId = '', yr = '', mo = '', editId = '') {
+      document.getElementById('depositForm').reset();
+      document.getElementById('dMemberSearch').value = '';
+      filterDropdown('dMemberSearch', 'dMemberId');
+      document.getElementById('dEditId').value = editId;
+      document.getElementById('dDate').value = todayStr();
+      document.getElementById('dYear').value = yr || new Date().getFullYear();
+      document.getElementById('dMonth').value = mo || (new Date().getMonth() + 1);
+      if (memberId) document.getElementById('dMemberId').value = memberId;
+
+      if (editId) {
+        const d = deposits.find(x => x.id === editId);
+        if (!d) return;
+        document.getElementById('depositModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-indigo-600"></i> जमा एंट्री एडिट करें';
+        document.getElementById('dMemberId').value = d.memberId;
+        document.getElementById('dMonth').value = d.month;
+        document.getElementById('dYear').value = d.year;
+        document.getElementById('dAmount').value = d.amount;
+        document.getElementById('dDate').value = d.date;
+        document.getElementById('dNote').value = d.note || '';
+      } else {
+        document.getElementById('depositModalTitle').innerHTML = '<i class="fa-solid fa-indian-rupee-sign text-emerald-600"></i> पैसा जमा एंट्री';
+      }
+      openModal('depositModal');
+    }
+
+    document.getElementById('depositForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const amtRaw = String(document.getElementById('dAmount').value).trim();
+      if (amtRaw === '' || isNaN(Number(amtRaw)) || Number(amtRaw) < 0) {
+        return showToast('कृपया 0 या सही राशि दर्ज करें।', 'error');
+      }
+      showLoading('जमा सेव हो रहा है...');
+      try {
+        const editId = document.getElementById('dEditId').value;
+        const existing = editId ? deposits.find(x => x.id === editId) : null;
+        const fileInp = document.getElementById('dPhotoInput');
+        let receiptPhoto = existing?.receiptPhoto || '';
+        if (fileInp.files && fileInp.files[0]) receiptPhoto = await compressImageFile(fileInp.files[0], 950, 0.72);
+
+        const nowIso = new Date().toISOString();
+        const obj = {
+          id: editId || uid('dep'),
+          memberId: document.getElementById('dMemberId').value,
+          month: Number(document.getElementById('dMonth').value),
+          year: Number(document.getElementById('dYear').value),
+          amount: Number(amtRaw),
+          date: document.getElementById('dDate').value,
+          note: document.getElementById('dNote').value.trim(),
+          receiptPhoto,
+          createdBy: existing?.createdBy || currentUser.name,
+          createdAt: existing?.createdAt || nowIso,
+          updatedAt: nowIso
+        };
+        const m = members.find(x => x.id === obj.memberId);
+        if (editId) {
+          const idx = deposits.findIndex(x => x.id === editId);
+          if (idx > -1) deposits[idx] = obj;
+          await addAudit('जमा एडिट', `${m?.name}: ${MONTHS_HI[(existing.month||1)-1]} ${existing.year} (${inr(existing.amount)}) → ${MONTHS_HI[obj.month-1]} ${obj.year} (${inr(obj.amount)})`);
+        } else {
+          deposits.push(obj);
+          await addAudit('पैसा जमा', `${m?.name}: ${MONTHS_HI[obj.month-1]} ${obj.year} — ${inr(obj.amount)}`);
+        }
+        await fsSet(COLS.deposits, obj.id, obj);
+        closeModal('depositModal');
+        refreshAllActiveViews();
+        showToast('जमा एंट्री सेव हो गई!', 'success');
+        if (m) openNotifyModal(m.mobile, `नमस्ते ${m.name} जी,\n"${settings.teamName}" में आपका ${MONTHS_HI[obj.month-1]} ${obj.year} का ${Number(obj.amount)===0?'₹0 दर्ज':inr(obj.amount)} जमा अपडेट हो गया है (तारीख: ${obj.date})।\nलिंक: ${window.location.href}`);
+      } finally { hideLoading(); }
+    });
+
+    function deleteDeposit(id) {
+      const d = deposits.find(x => x.id === id);
+      if (!d) return;
+      const m = members.find(x => x.id === d.memberId);
+      askConfirm('जमा एंट्री हटाएं?', `${m?.name || ''} का ${MONTHS_HI[(d.month||1)-1]} ${d.year} (${Number(d.amount)===0?'₹0 दर्ज':inr(d.amount)}) डिलीट फाइल में जाएगा।`, async () => {
+        await moveToTrash('deposit', `${m?.name||''} - ${MONTHS_HI[(d.month||1)-1]} ${d.year} (${inr(d.amount)})`, d);
+        deposits = deposits.filter(x => x.id !== id);
+        await fsDelete(COLS.deposits, id);
+        await addAudit('जमा डिलीट', `${m?.name}: ${MONTHS_HI[(d.month||1)-1]} ${d.year} (${inr(d.amount)}) डिलीट फाइल में भेजा गया`);
+        refreshAllActiveViews();
+        showToast('जमा एंट्री हटा दी गई (डिलीट फाइल में सुरक्षित)।', 'info');
+      });
+    }
+
+    function openLoanModal(memberId = '', editId = '') {
+      document.getElementById('loanForm').reset();
+      document.getElementById('lMemberSearch').value = '';
+      filterDropdown('lMemberSearch', 'lMemberId');
+      document.getElementById('lEditId').value = editId;
+      document.getElementById('lDate').value = todayStr();
+      if (memberId) document.getElementById('lMemberId').value = memberId;
+      if (editId) {
+        const l = loans.find(x => x.id === editId);
+        if (!l) return;
+        document.getElementById('loanModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-orange-600"></i> लोन एडिट करें';
+        document.getElementById('lMemberId').value = l.memberId;
+        document.getElementById('lAmount').value = l.amount;
+        document.getElementById('lDate').value = l.date;
+        document.getElementById('lRate').value = l.rate;
+        document.getElementById('lRateType').value = l.rateType || 'monthly';
+        document.getElementById('lStatus').value = l.status || 'active';
+        document.getElementById('lNote').value = l.note || '';
+      } else {
+        document.getElementById('loanModalTitle').innerHTML = '<i class="fa-solid fa-hand-holding-dollar text-orange-600"></i> लोन एंट्री';
+      }
+      openModal('loanModal');
+    }
+
+    document.getElementById('loanForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const amtRaw = String(document.getElementById('lAmount').value).trim();
+      if (amtRaw === '' || isNaN(Number(amtRaw)) || Number(amtRaw) < 0) {
+        return showToast('कृपया 0 या सही लोन राशि दर्ज करें।', 'error');
+      }
+      showLoading('लोन सेव हो रहा है...');
+      try {
+        const editId = document.getElementById('lEditId').value;
+        const existing = editId ? loans.find(x => x.id === editId) : null;
+        const fileInp = document.getElementById('lPhotoInput');
+        let docPhoto = existing?.docPhoto || '';
+        if (fileInp.files && fileInp.files[0]) docPhoto = await compressImageFile(fileInp.files[0], 950, 0.72);
+
+        const obj = {
+          id: editId || uid('loan'),
+          memberId: document.getElementById('lMemberId').value,
+          amount: Number(amtRaw),
+          date: document.getElementById('lDate').value,
+          rate: Number(document.getElementById('lRate').value) || 0,
+          rateType: document.getElementById('lRateType').value,
+          status: document.getElementById('lStatus').value,
+          note: document.getElementById('lNote').value.trim(),
+          docPhoto,
+          repayments: existing?.repayments || [],
+          createdBy: existing?.createdBy || currentUser.name
+        };
+        const m = members.find(x => x.id === obj.memberId);
+        if (editId) {
+          const idx = loans.findIndex(x => x.id === editId);
+          if (idx > -1) loans[idx] = obj;
+          await addAudit('लोन एडिट', `${m?.name}: लोन ${inr(obj.amount)} अपडेट किया गया`);
+        } else {
+          loans.push(obj);
+          await addAudit('नया लोन', `${m?.name}: ${inr(obj.amount)} (${obj.rate}%) लोन दर्ज किया गया`);
+        }
+        await fsSet(COLS.loans, obj.id, obj);
+        closeModal('loanModal');
+        refreshAllActiveViews();
+        showToast('लोन सेव हो गया!', 'success');
+        if (m) openNotifyModal(m.mobile, `नमस्ते ${m.name} जी,\n"${settings.teamName}" में आपका ${inr(obj.amount)} का लोन (ब्याज: ${obj.rate}%, तारीख: ${obj.date}) अपडेट हो गया है।\nलिंक: ${window.location.href}`);
+      } finally { hideLoading(); }
+    });
+
+    function deleteLoan(id) {
+      const l = loans.find(x => x.id === id);
+      if (!l) return;
+      const m = members.find(x => x.id === l.memberId);
+      askConfirm('लोन डिलीट करें?', `${m?.name||''} का ${inr(l.amount)} लोन डिलीट फाइल में जाएगा।`, async () => {
+        await moveToTrash('loan', `${m?.name||''} - लोन ${inr(l.amount)} (${l.date})`, l);
+        loans = loans.filter(x => x.id !== id);
+        await fsDelete(COLS.loans, id);
+        await addAudit('लोन डिलीट', `${m?.name}: ${inr(l.amount)} लोन डिलीट फाइल में भेजा गया`);
+        refreshAllActiveViews();
+        showToast('लोन डिलीट फाइल में भेजा गया।', 'info');
+      });
+    }
+
+    function openRepayModal(loanId, repayEditId = '') {
+      document.getElementById('repayForm').reset();
+      document.getElementById('rLoanId').value = loanId;
+      document.getElementById('rEditId').value = repayEditId;
+      document.getElementById('rDate').value = todayStr();
+      if (repayEditId) {
+        const l = loans.find(x => x.id === loanId);
+        const r = (l?.repayments || []).find(x => x.id === repayEditId);
+        if (r) {
+          document.getElementById('repayModalTitle').textContent = 'किस्त एडिट करें';
+          document.getElementById('rAmount').value = r.amount;
+          document.getElementById('rDate').value = r.date;
+          document.getElementById('rNote').value = r.note || '';
+        }
+      } else {
+        document.getElementById('repayModalTitle').textContent = 'लोन किस्त जमा करें';
+      }
+      openModal('repayModal');
+    }
+
+    document.getElementById('repayForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const amtRaw = String(document.getElementById('rAmount').value).trim();
+      if (amtRaw === '' || isNaN(Number(amtRaw)) || Number(amtRaw) < 0) {
+        return showToast('कृपया 0 या सही किस्त राशि दर्ज करें।', 'error');
+      }
+      const loanId = document.getElementById('rLoanId').value;
+      const editId = document.getElementById('rEditId').value;
+      const l = loans.find(x => x.id === loanId);
+      if (!l) return;
+      l.repayments = l.repayments || [];
+      const rep = {
+        id: editId || uid('rep'),
+        amount: Number(amtRaw),
+        date: document.getElementById('rDate').value,
+        note: document.getElementById('rNote').value.trim()
+      };
+      if (editId) {
+        const idx = l.repayments.findIndex(x => x.id === editId);
+        if (idx > -1) l.repayments[idx] = rep;
+      } else {
+        l.repayments.push(rep);
+      }
+      await fsSet(COLS.loans, l.id, l);
+      await addAudit('लोन किस्त', `लोन में ${inr(rep.amount)} किस्त सेव की गई`);
+      closeModal('repayModal');
+      refreshAllActiveViews();
+      showToast('किस्त सेव हो गई!', 'success');
+    });
+
+    function deleteRepayment(loanId, repayId) {
+      const l = loans.find(x => x.id === loanId);
+      const r = (l?.repayments || []).find(x => x.id === repayId);
+      if (!l || !r) return;
+      askConfirm('किस्त डिलीट करें?', `${inr(r.amount)} की किस्त डिलीट फाइल में जाएगी।`, async () => {
+        await moveToTrash('repayment', `लोन किस्त ${inr(r.amount)} (${r.date})`, { loanId, repayment: r });
+        l.repayments = l.repayments.filter(x => x.id !== repayId);
+        await fsSet(COLS.loans, l.id, l);
+        await addAudit('किस्त डिलीट', `${inr(r.amount)} की किस्त डिलीट फाइल में भेजी गई`);
+        refreshAllActiveViews();
+        showToast('किस्त डिलीट फाइल में भेजी गई।', 'info');
+      });
+    }
+
+    // =========================================================================
+    // 12. FOLDERS & FILES
+    // =========================================================================
+    function renderFoldersTab() {
+      const q = (document.getElementById('folderSearch')?.value || '').toLowerCase().trim();
+      const grid = document.getElementById('foldersGrid');
+      const flist = document.getElementById('folderFilesList');
+      const back = document.getElementById('folderBackBtn');
+      const title = document.getElementById('folderTitle');
+
+      if (activeFolderId) {
+        const f = folders.find(x => x.id === activeFolderId);
+        if (!f) { activeFolderId = null; return renderFoldersTab(); }
+        grid.classList.add('hidden'); flist.classList.remove('hidden'); back.classList.remove('hidden');
+        title.innerHTML = `<i class="fa-solid fa-folder-open text-amber-500"></i> ${esc(f.name)}`;
+        const items = folderFiles.filter(fl => fl.folderId === f.id && (!q || (fl.title||'').toLowerCase().includes(q) || (fl.note||'').toLowerCase().includes(q)));
+        flist.innerHTML = items.length ? items.map(fl => `
+          <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-extrabold text-sm text-slate-800">${esc(fl.title)}</div>
+              <button onclick="deleteFolderFile('${fl.id}')" class="text-rose-600 text-xs font-bold">🗑️</button>
+            </div>
+            ${fl.note ? `<div class="text-xs text-slate-600">${esc(fl.note)}</div>` : ''}
+            <div class="text-[10px] text-slate-400">${esc(fl.date)} • ${esc(fl.addedBy||'')}</div>
+            ${fl.dataUrl ? `<button onclick="viewMedia('${fl.dataUrl}','${esc(fl.title)}')" class="w-full py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-extrabold">👁️ देखें / डाउनलोड</button>` : ''}
+          </div>
+        `).join('') : `<div class="col-span-full p-6 text-center text-slate-400 font-bold text-sm">इस फोल्डर में कोई फाइल नहीं है</div>`;
+        return;
+      }
+
+      grid.classList.remove('hidden'); flist.classList.add('hidden'); back.classList.add('hidden');
+      title.innerHTML = `<i class="fa-solid fa-folder-open text-amber-500"></i> फोल्डर और दस्तावेज़`;
+      const vis = folders.filter(f => !q || (f.name||'').toLowerCase().includes(q));
+      grid.innerHTML = vis.map(f => {
+        const cnt = folderFiles.filter(x => x.folderId === f.id).length;
+        return `<div class="p-4 rounded-2xl border border-slate-200 bg-white hover:shadow-md transition flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 cursor-pointer flex-1 min-w-0" onclick="activeFolderId='${f.id}';renderFoldersTab()">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-folder"></i></div>
+            <div class="min-w-0">
+              <div class="font-extrabold text-sm text-slate-800 truncate">${esc(f.name)}</div>
+              <div class="text-xs text-slate-500 font-semibold">${cnt} फाइलें</div>
+            </div>
+          </div>
+          <button onclick="deleteFolder('${f.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">🗑️</button>
+        </div>`;
+      }).join('');
+    }
+
+    function openFolderModal() { document.getElementById('folderForm').reset(); openModal('folderModal'); }
+    document.getElementById('folderForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = { id: uid('fld'), name: document.getElementById('fName').value.trim(), createdAt: new Date().toISOString() };
+      folders.push(f);
+      await fsSet(COLS.folders, f.id, f);
+      await addAudit('नया फोल्डर', `फोल्डर "${f.name}" बनाया गया`);
+      closeModal('folderModal');
+      renderFoldersTab();
+      showToast('फोल्डर बन गया!', 'success');
+    });
+
+    function openFileUploadModal() {
+      document.getElementById('fileForm').reset();
+      document.getElementById('flFolderId').innerHTML = folders.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
+      if (activeFolderId) document.getElementById('flFolderId').value = activeFolderId;
+      openModal('fileModal');
+    }
+
+    document.getElementById('fileForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      showLoading('अपलोड हो रहा है...');
+      try {
+        let folderId = document.getElementById('flFolderId').value;
+        const newF = document.getElementById('flNewFolder').value.trim();
+        if (newF) {
+          const nf = { id: uid('fld'), name: newF, createdAt: new Date().toISOString() };
+          folders.push(nf);
+          await fsSet(COLS.folders, nf.id, nf);
+          folderId = nf.id;
+        }
+        let dataUrl = '', type = 'note';
+        const inp = document.getElementById('flFileInput');
+        if (inp.files && inp.files[0]) {
+          const file = inp.files[0];
+          if (file.type.startsWith('image/')) { dataUrl = await compressImageFile(file, 1000, 0.72); type = 'image'; }
+          else {
+            if (file.size > 750000) return showToast('PDF फाइल 750KB से छोटी होनी चाहिए।', 'error');
+            dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+            type = 'pdf';
+          }
+        }
+        const item = {
+          id: uid('file'),
+          folderId,
+          title: document.getElementById('flTitle').value.trim(),
+          note: document.getElementById('flNote').value.trim(),
+          type, dataUrl,
+          date: todayStr(),
+          addedBy: currentUser.name
+        };
+        folderFiles.push(item);
+        await fsSet(COLS.files, item.id, item);
+        await addAudit('फाइल अपलोड', `"${item.title}" अपलोड की गई`);
+        closeModal('fileModal');
+        renderFoldersTab();
+        showToast('फाइल सेव हो गई!', 'success');
+      } finally { hideLoading(); }
+    });
+
+    function deleteFolder(id) {
+      const f = folders.find(x => x.id === id);
+      if (!f) return;
+      askConfirm('फोल्डर डिलीट करें?', `"${f.name}" डिलीट फाइल में जाएगा।`, async () => {
+        await moveToTrash('folder', `फोल्डर: ${f.name}`, f);
+        folders = folders.filter(x => x.id !== id);
+        await fsDelete(COLS.folders, id);
+        renderFoldersTab();
+      });
+    }
+
+    function deleteFolderFile(id) {
+      const fl = folderFiles.find(x => x.id === id);
+      if (!fl) return;
+      askConfirm('फाइल डिलीट करें?', `"${fl.title}" डिलीट फाइल में जाएगी।`, async () => {
+        await moveToTrash('file', `फाइल: ${fl.title}`, fl);
+        folderFiles = folderFiles.filter(x => x.id !== id);
+        await fsDelete(COLS.files, id);
+        renderFoldersTab();
+      });
+    }
+
+    // =========================================================================
+    // 13. SETTINGS SUB-TABS, TRASH BIN & AUDIT LOGS
+    // =========================================================================
+    function setSettingsSub(sub) {
+      settingsSub = sub;
+      ['brand','logs','trash'].forEach(s => {
+        document.getElementById(`settings-${s}`).classList.toggle('hidden', s !== sub);
+        document.getElementById(`sSub-${s}`).className = `px-4 py-2 rounded-xl text-xs font-extrabold ${s===sub ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}`;
+      });
+      if (sub === 'logs') renderAuditTab();
+      if (sub === 'trash') renderTrashTab();
+    }
+
+    async function moveToTrash(itemType, label, payload) {
+      const t = { id: uid('tr'), itemType, label, payload, deletedBy: currentUser?.name || 'ओनर', deletedAt: new Date().toISOString() };
+      trashItems.unshift(t);
+      await fsSet(COLS.trash, t.id, t);
+      updateTrashBadge();
+    }
+
+    function updateTrashBadge() {
+      const p1 = document.getElementById('trashCountPill');
+      const p2 = document.getElementById('trashSubCount');
+      if (p1) p1.textContent = trashItems.length;
+      if (p2) p2.textContent = trashItems.length;
+    }
+
+    function renderTrashTab() {
+      const q = (document.getElementById('trashSearch')?.value || '').toLowerCase().trim();
+      const list = trashItems.filter(t => !q || (t.label||'').toLowerCase().includes(q) || (t.deletedBy||'').toLowerCase().includes(q));
+      document.getElementById('trashList').innerHTML = list.length ? list.map(t => `
+        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="font-extrabold text-sm text-slate-800">${esc(t.label)}</div>
+            <div class="text-[11px] text-slate-500 font-semibold">डिलीट किया: ${esc(t.deletedBy)} • ${fmtDateTime(t.deletedAt)}</div>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button onclick="restoreTrashItem('${t.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">♻️ वापस लाएं</button>
+            <button onclick="permanentDeleteTrash('${t.id}')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">❌ हमेशा हटाएं</button>
+          </div>
+        </div>
+      `).join('') : `<div class="p-8 text-center text-slate-400 font-bold text-sm">डिलीट फाइल खाली है।</div>`;
+    }
+
+    async function restoreTrashItem(id) {
+      const t = trashItems.find(x => x.id === id);
+      if (!t) return;
+      const p = t.payload;
+      if (t.itemType === 'member') { members.push(p); await fsSet(COLS.members, p.id, p); }
+      else if (t.itemType === 'deposit') { deposits.push(p); await fsSet(COLS.deposits, p.id, p); }
+      else if (t.itemType === 'loan') { loans.push(p); await fsSet(COLS.loans, p.id, p); }
+      else if (t.itemType === 'repayment') {
+        const l = loans.find(x => x.id === p.loanId);
+        if (l) { l.repayments = l.repayments || []; l.repayments.push(p.repayment); await fsSet(COLS.loans, l.id, l); }
+      }
+      else if (t.itemType === 'folder') { folders.push(p); await fsSet(COLS.folders, p.id, p); }
+      else if (t.itemType === 'file') { folderFiles.push(p); await fsSet(COLS.files, p.id, p); }
+
+      trashItems = trashItems.filter(x => x.id !== id);
+      await fsDelete(COLS.trash, id);
+      await addAudit('डेटा रिस्टोर', `"${t.label}" को डिलीट फाइल से वापस लाया गया`);
+      refreshAllActiveViews();
+      showToast('डेटा सफलतापूर्वक वापस आ गया!', 'success');
+    }
+
+    function permanentDeleteTrash(id) {
+      askConfirm('हमेशा के लिए डिलीट करें?', 'यह डेटा स्थायी रूप से हट जाएगा।', async () => {
+        trashItems = trashItems.filter(x => x.id !== id);
+        await fsDelete(COLS.trash, id);
+        renderTrashTab();
+        updateTrashBadge();
+        showToast('स्थायी रूप से डिलीट किया गया।', 'info');
+      });
+    }
+
+    function emptyTrashBin() {
+      if (!trashItems.length) return;
+      askConfirm('पूरा ट्रैश खाली करें?', `सभी ${trashItems.length} आइटम स्थायी रूप से डिलीट हो जाएंगे।`, async () => {
+        for (const t of [...trashItems]) await fsDelete(COLS.trash, t.id);
+        trashItems = [];
+        renderTrashTab();
+        updateTrashBadge();
+        showToast('ट्रैश खाली हो गया।', 'info');
+      });
+    }
+
+    function renderAuditTab() {
+      const q = (document.getElementById('auditSearch')?.value || '').toLowerCase().trim();
+      const list = auditLogs.filter(a => !q || (a.action||'').toLowerCase().includes(q) || (a.detail||'').toLowerCase().includes(q) || (a.byName||'').toLowerCase().includes(q));
+      document.getElementById('auditList').innerHTML = list.length ? list.map(a => `
+        <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <div>
+            <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 text-[10px] font-extrabold mr-1.5">${esc(a.action)}</span>
+            <span class="text-xs font-bold text-slate-800">${esc(a.detail)}</span>
+          </div>
+          <div class="text-[10px] text-slate-500 font-semibold shrink-0">${esc(a.byName)} • ${fmtDateTime(a.timestamp)}</div>
+        </div>
+      `).join('') : `<div class="p-6 text-center text-slate-400 font-bold text-sm">कोई हिस्ट्री नहीं मिली</div>`;
+    }
+
+    function renderSettingsTab() {
+      document.getElementById('setTeamName').value = settings.teamName || 'सारथी टीम';
+      document.getElementById('setFrontSubtitle').value = settings.frontSubtitle || '';
+      document.getElementById('setLogoPreview').innerHTML = settings.logo ? `<img src="${settings.logo}" class="w-full h-full object-cover"/>` : `<i class="fa-solid fa-shield-heart text-indigo-400 text-2xl"></i>`;
+      document.getElementById('setBannerPreview').src = settings.banner || '';
+      const mvc = settings.memberViewControls || { showBanner: true, showLoans: true, showPdf: true };
+      document.getElementById('mvcBanner').checked = mvc.showBanner !== false;
+      document.getElementById('mvcLoans').checked = mvc.showLoans !== false;
+      document.getElementById('mvcPdf').checked = mvc.showPdf !== false;
+    }
+
+    document.getElementById('settingsForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!isOwner(currentUser)) return showToast('केवल ओनर ही सेटिंग्स बदल सकते हैं।', 'error');
+      settings.teamName = document.getElementById('setTeamName').value.trim() || 'सारथी टीम';
+      settings.frontSubtitle = document.getElementById('setFrontSubtitle').value.trim();
+      if (pendingCropped.logo) { settings.logo = pendingCropped.logo; pendingCropped.logo = null; }
+      if (pendingCropped.banner) { settings.banner = pendingCropped.banner; pendingCropped.banner = null; }
+      await fsSet(COLS.meta, 'settings', settings);
+      await addAudit('सेटिंग्स अपडेट', `टीम ब्रांडिंग/सेटिंग्स अपडेट की गईं`);
+      applyBranding();
+      showToast('सेटिंग्स सेव हो गईं!', 'success');
+    });
+
+    async function removeTeamBanner() {
+      settings.banner = ''; pendingCropped.banner = null;
+      await fsSet(COLS.meta, 'settings', settings);
+      applyBranding(); renderSettingsTab();
+      showToast('बैनर हटा दिया गया।', 'info');
+    }
+
+    async function saveMemberViewControls() {
+      settings.memberViewControls = {
+        showBanner: document.getElementById('mvcBanner').checked,
+        showLoans: document.getElementById('mvcLoans').checked,
+        showPdf: document.getElementById('mvcPdf').checked
+      };
+      await fsSet(COLS.meta, 'settings', settings);
+      showToast('मेंबर व्यू कंट्रोल सेव हो गया!', 'success');
+    }
+
+    function openSelfProfileModal() {
+      if (!currentUser) return;
+      pendingCropped.selfPhoto = null;
+      document.getElementById('selfPhotoPreview').src = currentUser.photo || DEFAULT_AVATAR;
+      document.getElementById('selfName').value = currentUser.name || '';
+      document.getElementById('selfFather').value = currentUser.fatherName || '';
+      document.getElementById('selfAddress').value = currentUser.address || '';
+      document.getElementById('selfMobile').value = currentUser.mobile || '';
+      document.getElementById('selfPassword').value = '';
+      document.getElementById('selfMobileMsg').textContent = '';
+      openModal('selfModal');
+    }
+
+    document.getElementById('selfForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!validateMobileField('selfMobile', 'selfMobileMsg')) return showToast('अमान्य मोबाइल नंबर!', 'error');
+      const mob = normalizeMobile(document.getElementById('selfMobile').value);
+      const dup = members.find(m => normalizeMobile(m.mobile) === mob && m.id !== currentUser.id);
+      if (dup) return showToast('यह मोबाइल नंबर पहले से उपयोग में है।', 'error');
+
+      const newPass = document.getElementById('selfPassword').value.trim();
+      const updated = {
+        ...currentUser,
+        name: document.getElementById('selfName').value.trim(),
+        fatherName: document.getElementById('selfFather').value.trim(),
+        address: document.getElementById('selfAddress').value.trim(),
+        mobile: mob,
+        password: newPass || currentUser.password,
+        photo: pendingCropped.selfPhoto || currentUser.photo || DEFAULT_AVATAR
+      };
+      pendingCropped.selfPhoto = null;
+      const idx = members.findIndex(x => x.id === currentUser.id);
+      if (idx > -1) members[idx] = updated;
+      currentUser = updated;
+      await fsSet(COLS.members, updated.id, updated);
+      await addAudit('प्रोफाइल बदलाव', `${updated.name} ने अपनी प्रोफाइल${newPass?' व पासवर्ड':''} अपडेट की`);
+      closeModal('selfModal');
+      refreshAllActiveViews();
+      showToast('प्रोफाइल अपडेट हो गई!', 'success');
+    });
+
+    function downloadJsonBackup() {
+      const data = JSON.stringify({ exportedAt: new Date().toISOString(), settings, members, deposits, loans, folders, folderFiles, trashItems, auditLogs }, null, 2);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      a.download = `sarthi-backup-${todayStr()}.json`;
+      a.click();
+      showToast('बैकअप डाउनलोड हो गया!', 'success');
+    }
+
+    function restoreJsonBackup(inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      askConfirm('बैकअप रिस्टोर करें?', 'क्या आप इस बैकअप फाइल से सारा डेटा क्लाउड में रिस्टोर करना चाहते हैं?', () => {
+        const reader = new FileReader();
+        reader.onload = async e => {
+          showLoading('बैकअप रिस्टोर हो रहा है...');
+          try {
+            const d = JSON.parse(e.target.result);
+            if (d.settings) { settings = d.settings; await fsSet(COLS.meta, 'settings', settings); }
+            for (const m of (d.members || [])) await fsSet(COLS.members, m.id, m);
+            for (const dep of (d.deposits || [])) await fsSet(COLS.deposits, dep.id, dep);
+            for (const l of (d.loans || [])) await fsSet(COLS.loans, l.id, l);
+            for (const f of (d.folders || [])) await fsSet(COLS.folders, f.id, f);
+            for (const fl of (d.folderFiles || [])) await fsSet(COLS.files, fl.id, fl);
+            showToast('बैकअप सफलतापूर्वक रिस्टोर हो गया!', 'success');
+          } catch (err) {
+            showToast('अमान्य बैकअप फाइल!', 'error');
+          } finally { hideLoading(); inputEl.value = ''; }
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    // =========================================================================
+    // 14. PRINTABLE PDF REPORTS, MEDIA VIEWER & NOTIFY
+    // =========================================================================
+    function populateReportSelects() {
+      const sel = document.getElementById('repMember');
+      sel.innerHTML = `<option value="all">सभी मेंबर एक साथ</option>` + members.map(m => `<option value="${m.id}">${esc(m.name)} (${esc(m.mobile)})</option>`).join('');
+    }
+    function toggleRepRange() {
+      const v = document.getElementById('repPeriod').value;
+      document.getElementById('repMonthBox').classList.toggle('hidden', v === 'year');
+      document.getElementById('repEndMonthBox').classList.toggle('hidden', v !== 'range');
+    }
+
+    function generatePrintablePDF(singleMode, forcedMemberId = '', forcedYear = '') {
+      const mId = singleMode ? forcedMemberId : document.getElementById('repMember').value;
+      const yr = Number(forcedYear || document.getElementById('repYear').value) || new Date().getFullYear();
+      const period = singleMode ? 'year' : document.getElementById('repPeriod').value;
+      const sm = Number(document.getElementById('repStartMonth')?.value || 1);
+      const em = Number(document.getElementById('repEndMonth')?.value || 12);
+      const months = period === 'year' ? [1,2,3,4,5,6,7,8,9,10,11,12] : (period === 'month' ? [sm] : Array.from({length: Math.abs(em-sm)+1}, (_,i)=>Math.min(sm,em)+i));
+
+      const targetMembers = mId === 'all' ? members : members.filter(m => m.id === mId);
+      const rows = targetMembers.map(m => {
+        const md = deposits.filter(d => d.memberId === m.id && Number(d.year) === yr && months.includes(Number(d.month)));
+        const sum = md.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+        const ml = loans.filter(l => l.memberId === m.id && l.status === 'active').reduce((s, l) => s + calcLoanStats(l).totalDue, 0);
+        return `<tr>
+          <td><b>${esc(m.name)}</b><br/><small>${esc(m.mobile)}</small></td>
+          <td>${md.map(d => `${MONTHS_HI[d.month-1]}: ${Number(d.amount)===0?'₹0 दर्ज':inr(d.amount)} (${d.date})${d.note ? ' - ' + esc(d.note) : ''}`).join('<br/>') || '—'}</td>
+          <td style="text-align:right"><b>${inr(sum)}</b></td>
+          <td style="text-align:right">${inr(ml)}</td>
+        </tr>`;
+      }).join('');
+
+      const singleM = targetMembers.length === 1 ? targetMembers[0] : null;
+      const win = window.open('', '_blank');
+      win.document.write(`<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"/><title>${esc(settings.teamName)} रिपोर्ट</title>
+        <style>
+          body{font-family:sans-serif;color:#111;padding:24px;background:#fff}
+          .hdr{display:flex;align-items:center;gap:14px;border-bottom:2px solid #222;padding-bottom:12px;margin-bottom:16px}
+          .logo{width:54px;height:54px;object-fit:cover;border-radius:10px;border:1px solid #ccc}
+          .profile{display:flex;align-items:center;gap:14px;border:1px solid #ccc;padding:10px;border-radius:10px;margin-bottom:16px}
+          table{width:100%;border-collapse:collapse;font-size:12px}
+          th,td{border:1px solid #999;padding:8px;vertical-align:top}
+          th{background:#f3f4f6}
+          @media print{.noprint{display:none}}
+        </style></head><body>
+        <div class="noprint" style="margin-bottom:14px;text-align:right"><button onclick="window.print()" style="padding:8px 18px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer">🖨️ प्रिंट / PDF सेव करें</button></div>
+        <div class="hdr">
+          ${settings.logo ? `<img src="${settings.logo}" class="logo"/>` : ''}
+          <div><h2 style="margin:0">${esc(settings.teamName)}</h2><div style="font-size:12px">रिपोर्ट वर्ष: ${yr} • तारीख: ${todayStr()}</div></div>
+        </div>
+        ${singleM ? `<div class="profile">
+          <img src="${singleM.photo || DEFAULT_AVATAR}" class="logo"/>
+          <div style="font-size:12px"><b>${esc(singleM.name)}</b> ${singleM.fatherName?`| पिता: ${esc(singleM.fatherName)}`:''}<br/>मोबाइल: ${esc(singleM.mobile)}<br/>पता: ${esc(singleM.address||'—')}</div>
+        </div>` : ''}
+        <table><thead><tr><th>मेंबर</th><th>जमा विवरण</th><th style="text-align:right">कुल जमा</th><th style="text-align:right">बकाया लोन</th></tr></thead><tbody>${rows}</tbody></table>
+      </body></html>`);
+      win.document.close();
+    }
+
+    function viewMedia(src, title) {
+      document.getElementById('viewerTitle').textContent = title || 'प्रीव्यू';
+      document.getElementById('viewerDownloadBtn').href = src;
+      const body = document.getElementById('viewerBody');
+      if (src.startsWith('data:application/pdf')) body.innerHTML = `<iframe src="${src}" class="w-full h-[75vh] rounded-xl bg-white"></iframe>`;
+      else body.innerHTML = `<img src="${src}" class="max-w-full max-h-[76vh] rounded-xl object-contain"/>`;
+      openModal('viewerModal');
+    }
+
+    function buildWelcomeMsg(memberId) {
+      const m = members.find(x => x.id === memberId);
+      if (!m) return '';
+      return `नमस्ते ${m.name} जी,\nआपको "${settings.teamName}" (${roleLabel(m)}) में जोड़ दिया गया है।\nवेबसाइट लिंक: ${window.location.href}\nलॉगिन मोबाइल: ${m.mobile}\nपासवर्ड: ${m.password}`;
+    }
+
+    function openNotifyModal(mobile, text) {
+      notifyTargetMobile = normalizeMobile(mobile);
+      document.getElementById('notifyText').value = text;
+      openModal('notifyModal');
+    }
+
+    function sendNotify(via) {
+      const enc = encodeURIComponent(document.getElementById('notifyText').value);
+      if (via === 'wa') window.open(`https://wa.me/91${notifyTargetMobile}?text=${enc}`, '_blank');
+      else window.location.href = `sms:+91${notifyTargetMobile}?body=${enc}`;
+      closeModal('notifyModal');
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', initFirebase);
+  </script>
+</body>
+</html>
